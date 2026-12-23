@@ -22,7 +22,7 @@ def test_official_999_benign():
 
 
 def test_official_rakta_and_aman_benign():
-    assert analyse(phone_number="8001700").score == 0
+    assert analyse(phone_number="8002626").score == 0
     assert analyse(phone_number="+9718002626").score == 0
     assert analyse(phone_number="901").score == 0
 

@@ -23,7 +23,6 @@ OFFICIAL_UAE = {
     "998": "UAE Ambulance emergency",
     "997": "UAE Civil Defence (fire) emergency",
     "901": "Dubai Police non-emergency",
-    "8001700": "RAKTA (Ras Al Khaimah Transport Authority) call centre",
     "8002626": "Abu Dhabi Police Aman service",
 }
 

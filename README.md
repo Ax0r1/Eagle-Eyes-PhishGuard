@@ -35,7 +35,7 @@ see `docs/evaluation.md` for numbers and honest caveats).
 | Deep Scan | SSRF-safe page inspection: credential/card/OTP forms, cross-host form posts, hidden redirects — no JS, no form submission |
 | Domain Intel | Opt-in DNS, TLS certificate and domain-age (RDAP) checks with SSRF protections; never fetches the suspicious page |
 | Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic) |
-| Phone Number | Official UAE helpline allowlist (999/998/997/901, RAKTA 8001700, Aman 8002626), UAE numbering-plan checks, premium-rate callback and helpline-lookalike patterns |
+| Phone Number | Official UAE helpline allowlist (999/998/997/901, Aman 8002626), UAE numbering-plan checks, premium-rate callback and helpline-lookalike patterns |
 | QR Payload | Decoded QR payloads (quishing) routed through the URL/text agents, plus Wi-Fi/payment/call payload detection |
 | Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
 | Consensus & Risk | Deterministic evidence (60%) + LLM opinions (40%); agreement raises confidence, disagreement falls back to the evidence |

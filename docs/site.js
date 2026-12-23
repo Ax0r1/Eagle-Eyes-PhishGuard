@@ -178,7 +178,6 @@ const OFFICIAL_UAE = {
   "998": ["UAE Ambulance emergency", "طوارئ الإسعاف"],
   "997": ["UAE Civil Defence (fire) emergency", "طوارئ الدفاع المدني"],
   "901": ["Dubai Police non-emergency", "شرطة دبي — غير الطارئ"],
-  "8001700": ["RAKTA call centre", "مركز اتصال هيئة رأس الخيمة للمواصلات"],
   "8002626": ["Abu Dhabi Police Aman service", "خدمة أمان — شرطة أبوظبي"]
 };
 const UAE_MOBILE_PREFIXES = new Set(["050","052","054","055","056","058"]);

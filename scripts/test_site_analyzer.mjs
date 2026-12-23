@@ -61,7 +61,6 @@ const CASES = [
   ["qr legit official", { qrPayload: "https://www.adpolice.gov.ae" }, "benign", 0],
   // ---- v3: phone checker ----
   ["phone official 999", { phone: "999" }, "benign", 0],
-  ["phone official rakta", { phone: "8001700" }, "benign", 0],
   ["phone official aman intl", { phone: "+9718002626" }, "benign", 0],
   ["phone legit uae mobile", { phone: "+971 50 246 8135" }, "benign", 0],
   ["phone premium callback", { phone: "+19005550199" }, "suspicious", 35],
