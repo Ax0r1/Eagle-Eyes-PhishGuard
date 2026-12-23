@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eagle-eyes-phishguard"
-version = "3.0.0"
+version = "4.0.0"
 description = "Local-first multi-agent defensive anti-phishing analyser (OpenAI and/or Claude, bring your own key)"
 readme = "README.md"
 requires-python = ">=3.11"

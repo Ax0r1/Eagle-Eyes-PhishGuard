@@ -30,6 +30,17 @@ const I18N = {
     serverHistoryEmpty: "No saved cases yet.",
     refresh: "Refresh",
     statsTotal: "Total cases",
+    socHeading: "SOC overview",
+    integrationsHeading: "Threat-intelligence integrations",
+    integrationsEmpty: "Integration status unavailable.",
+    graphHeading: "Threat graph & campaigns",
+    graphEmpty: "Graph data not available on this deployment.",
+    feedbackHeading: "Analyst feedback evaluation",
+    configured: "configured",
+    unconfigured: "unconfigured",
+    graphNodes: "nodes",
+    graphEdges: "edges",
+    labelledCases: "labelled cases",
     deleteCase: "Delete",
     htmlReport: "HTML report",
     networkChecks: "Network checks",
@@ -92,6 +103,17 @@ const I18N = {
     serverHistoryEmpty: "لا توجد حالات محفوظة بعد.",
     refresh: "تحديث",
     statsTotal: "إجمالي الحالات",
+    socHeading: "نظرة عامة — مركز العمليات الأمنية",
+    integrationsHeading: "تكاملات معلومات التهديدات",
+    integrationsEmpty: "حالة التكاملات غير متاحة.",
+    graphHeading: "رسم التهديدات والحملات",
+    graphEmpty: "بيانات الرسم غير متاحة في هذا النشر.",
+    feedbackHeading: "تقييم ملاحظات المحلّلين",
+    configured: "مُهيّأ",
+    unconfigured: "غير مُهيّأ",
+    graphNodes: "عقدة",
+    graphEdges: "رابط",
+    labelledCases: "حالة مُصنّفة",
     deleteCase: "حذف",
     htmlReport: "تقرير HTML",
     networkChecks: "فحوص الشبكة",
@@ -562,6 +584,81 @@ function downloadHtmlReport(caseId) {
   link.remove();
 }
 
+
+/* ---------------- SOC overview (integrations / graph / feedback) ------- */
+async function loadSoc() {
+  const intList = $("integrations-list");
+  if (!intList) return;
+  try {
+    const res = await fetch("/v1/integrations/status");
+    if (res.ok) {
+      const data = await res.json();
+      intList.textContent = "";
+      $("integrations-empty").hidden = (data.providers || []).length > 0;
+      for (const provider of data.providers || []) {
+        const li = el("li", "case-row");
+        li.append(el("span", "history-badge " +
+          (provider.configured ? "benign" : "suspicious"),
+          provider.configured ? t("configured") : t("unconfigured")));
+        li.append(el("span", "history-label", provider.name));
+        intList.append(li);
+      }
+    }
+  } catch (_) { /* panel degrades gracefully */ }
+  try {
+    const [graphRes, campRes] = await Promise.all([
+      fetch("/v1/graph"), fetch("/v1/campaigns"),
+    ]);
+    const strip = $("graph-summary");
+    strip.textContent = "";
+    let shown = false;
+    if (graphRes.ok) {
+      const graph = await graphRes.json();
+      const nodes = (graph.nodes || []).length;
+      const edges = (graph.edges || []).length;
+      for (const [value, label] of [[nodes, t("graphNodes")],
+                                    [edges, t("graphEdges")]]) {
+        const chip = el("span", "stat-chip");
+        chip.append(el("strong", null, value),
+                    document.createTextNode(label));
+        strip.append(chip);
+      }
+      shown = true;
+    }
+    const campList = $("campaigns-list");
+    campList.textContent = "";
+    if (campRes.ok) {
+      const data = await campRes.json();
+      for (const campaign of data.campaigns || []) {
+        const li = el("li", "case-row");
+        li.append(el("span", "history-label",
+          campaign.id + " · " + (campaign.size || campaign.cases || "")));
+        campList.append(li);
+      }
+      shown = shown || (data.campaigns || []).length > 0;
+    }
+    $("graph-empty").hidden = shown;
+  } catch (_) { $("graph-empty").hidden = false; }
+  try {
+    const res = await fetch("/v1/evaluation/feedback");
+    if (res.ok) {
+      const data = await res.json();
+      const strip = $("feedback-summary");
+      strip.textContent = "";
+      const chips = [[data.labelled_cases || 0, t("labelledCases")]];
+      if (data.precision !== null && data.precision !== undefined) {
+        chips.push([data.precision, "precision"], [data.recall, "recall"]);
+      }
+      for (const [value, label] of chips) {
+        const chip = el("span", "stat-chip");
+        chip.append(el("strong", null, value),
+                    document.createTextNode(label));
+        strip.append(chip);
+      }
+    }
+  } catch (_) { /* optional panel */ }
+}
+
 /* ---------------- actions ---------------- */
 function downloadReport() {
   if (!currentReport) return;
@@ -596,7 +693,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("download-html-btn").addEventListener("click",
     () => downloadHtmlReport());
   $("refresh-server-btn").addEventListener("click", loadServerHistory);
+  const socBtn = $("refresh-soc-btn");
+  if (socBtn) socBtn.addEventListener("click", loadSoc);
   loadServerHistory();
+  loadSoc();
   $("print-btn").addEventListener("click", () => window.print());
   $("clear-history-btn").addEventListener("click", () => {
     localStorage.removeItem(HISTORY_KEY);

@@ -66,6 +66,29 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Or with Docker: `docker compose up --build`.
 
+## v4.0 — platform security, integrations and feedback
+
+- **API-key auth with roles**: set `PHISHGUARD_API_KEYS="key:admin,key2:analyst,key3:viewer"`
+  to protect the API (viewer = read, analyst = analyse/feedback,
+  admin = delete). Unset = open local mode. Keys are compared in
+  constant time and never logged or returned.
+- **Rate limiting + security headers** on every response
+  (`PHISHGUARD_RATE_LIMIT` requests/minute per key/IP, default 120).
+- **Hash-chained audit log** (`PHISHGUARD_AUDIT_LOG`, JSONL): analyse,
+  feedback, delete and integration lookups recorded as redacted
+  summaries; tampering breaks the chain.
+- **Threat-intelligence adapters**: URLhaus, PhishTank, Google Safe
+  Browsing and VirusTotal (`GET /v1/integrations/status`,
+  `POST /v1/integrations/lookup`). Without provider keys they report
+  `unconfigured` — never a fabricated verdict.
+- **Analyst feedback loop**: `POST /v1/cases/{id}/feedback` with a
+  verified `phishing`/`benign` label; `GET /v1/evaluation/feedback`
+  reports precision/recall over labelled cases with counts.
+- **SOC dashboard panels**: case stats, recent cases, integration
+  status, threat graph/campaigns and feedback evaluation, bilingual
+  Arabic RTL / English.
+- Honest scope: see `docs/feature-matrix.md` and `docs/limitations.md`.
+
 ## v3.0 — phone, QR, PWA and feed import
 
 - **Phone checker** (web + CLI `--phone` + API `phone_number`): official

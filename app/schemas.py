@@ -14,6 +14,40 @@ class Verdict(str, Enum):
     UNKNOWN = "unknown"
 
 
+class Severity(str, Enum):
+    LOW = "LOW"
+    GUARDED = "GUARDED"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+
+
+def severity_for_score(score: int) -> Severity:
+    """Risk band, independent of confidence in the verdict."""
+    if score >= 85:
+        return Severity.CRITICAL
+    if score >= 65:
+        return Severity.HIGH
+    if score >= 35:
+        return Severity.MEDIUM
+    if score >= 15:
+        return Severity.GUARDED
+    return Severity.LOW
+
+
+@dataclass(slots=True)
+class EngineStatus:
+    """Honest per-engine outcome: ok / skipped / failed."""
+
+    name: str
+    status: str  # "ok" | "skipped" | "failed"
+    evidence_count: int = 0
+    detail: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 class Action(str, Enum):
     ALLOW = "allow"
     WARN = "warn"
@@ -121,6 +155,14 @@ class AnalysisReport:
     llm_opinions: list[LLMOpinion]
     llm_mode: str
     indicators: dict[str, Any] = field(default_factory=dict)
+    # v4 risk-engine fields (additive; older consumers ignore them).
+    severity: str = ""
+    missing_information: list[str] = field(default_factory=list)
+    engine_status: list[EngineStatus] = field(default_factory=list)
+    analysis_timestamp: str = ""
+    source_reliability: float = 0.5
+    event_id: str = ""
+    channel: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -134,4 +176,12 @@ class AnalysisReport:
             "llm_opinions": [o.to_dict() for o in self.llm_opinions],
             "llm_mode": self.llm_mode,
             "indicators": self.indicators,
+            "severity": self.severity or severity_for_score(self.score).value,
+            "confidence_score": round(self.confidence, 3),
+            "missing_information": list(self.missing_information),
+            "engine_status": [e.to_dict() for e in self.engine_status],
+            "analysis_timestamp": self.analysis_timestamp,
+            "source_reliability": round(self.source_reliability, 3),
+            "event_id": self.event_id,
+            "channel": self.channel,
         }

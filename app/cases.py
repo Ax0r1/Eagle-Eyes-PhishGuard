@@ -19,7 +19,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .event_model import Channel, Indicators, SecurityEvent
 from .redaction import redact
+from .threat_graph import ThreatGraph
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -75,6 +77,7 @@ class CaseStore:
             else os.environ.get("PHISHGUARD_CASE_DB", "./phishguard_cases.db")
         )
         self._lock = threading.Lock()
+        self._graph: ThreatGraph | None = None
         self._memory_conn: sqlite3.Connection | None = None
         if self.path == ":memory:":
             self._memory_conn = sqlite3.connect(":memory:",
@@ -104,6 +107,32 @@ class CaseStore:
         with self._connect() as conn:
             return fn(conn)
 
+    def graph(self) -> ThreatGraph:
+        """Threat graph sharing this store's database."""
+        if self._graph is None:
+            self._graph = ThreatGraph(self.path,
+                                      connection=self._memory_conn)
+        return self._graph
+
+    def _ingest_graph(self, case_id: int, clean_report: dict) -> None:
+        indicators = Indicators(**{
+            k: v for k, v in (clean_report.get("indicators") or {}).items()
+            if k in Indicators.__dataclass_fields__  # type: ignore[attr-defined]
+            and isinstance(v, list)
+        })
+        try:
+            channel = Channel(clean_report.get("channel") or "other")
+        except ValueError:
+            channel = Channel.OTHER
+        event = SecurityEvent(
+            channel=channel, indicators=indicators,
+            id=str(clean_report.get("event_id") or case_id),
+            source_reliability=float(
+                clean_report.get("source_reliability", 0.5) or 0.5),
+            summary=str(clean_report.get("summary", ""))[:500],
+        )
+        self.graph().ingest(event, clean_report, case_id=case_id)
+
     # -- API --------------------------------------------------------------- #
     def save_case(self, report: dict[str, Any],
                   request_summary: Any = None) -> int:
@@ -130,7 +159,12 @@ class CaseStore:
             )
             return int(cursor.lastrowid)
 
-        return self._run(_insert)
+        case_id = self._run(_insert)
+        try:
+            self._ingest_graph(case_id, clean_report)
+        except Exception:  # noqa: BLE001 - graph must never break saving
+            pass
+        return case_id
 
     def list_cases(self, limit: int = 50,
                    verdict: str | None = None) -> list[dict[str, Any]]:

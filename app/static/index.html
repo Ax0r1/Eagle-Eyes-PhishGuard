@@ -146,6 +146,21 @@
     <ul id="server-history-list" class="history-list"></ul>
     <p id="server-history-empty" class="empty" data-i18n="serverHistoryEmpty">No saved cases yet.</p>
   </section>
+  <section class="panel soc-panel" aria-labelledby="soc-heading">
+    <div class="results-head">
+      <h2 id="soc-heading" data-i18n="socHeading">SOC overview</h2>
+      <button id="refresh-soc-btn" type="button" class="btn btn-ghost" data-i18n="refresh">Refresh</button>
+    </div>
+    <h3 data-i18n="integrationsHeading">Threat-intelligence integrations</h3>
+    <ul id="integrations-list" class="history-list"></ul>
+    <p id="integrations-empty" class="empty" data-i18n="integrationsEmpty">Integration status unavailable.</p>
+    <h3 data-i18n="graphHeading">Threat graph &amp; campaigns</h3>
+    <div id="graph-summary" class="stats-strip" role="status" aria-live="polite"></div>
+    <ul id="campaigns-list" class="history-list"></ul>
+    <p id="graph-empty" class="empty" data-i18n="graphEmpty">Graph data not available on this deployment.</p>
+    <h3 data-i18n="feedbackHeading">Analyst feedback evaluation</h3>
+    <div id="feedback-summary" class="stats-strip" role="status" aria-live="polite"></div>
+  </section>
 </main>
 
 <footer class="footer">

@@ -20,18 +20,37 @@ from __future__ import annotations
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from .agents import DETERMINISTIC_AGENTS, extract_urls
+from .attachment_intel import attachment_intel_agent
+from .bec import bec_agent
+from .identity_intel import identity_agent
+from .voice_intel import voice_agent
+
+ALL_AGENTS = DETERMINISTIC_AGENTS + (bec_agent, attachment_intel_agent, identity_agent, voice_agent)
 from .config import Settings
 from .providers import AnthropicAnalyst, OpenAIAnalyst, safe_analyse
 from .redaction import redact
+from .event_model import event_from_request
 from .schemas import (
     Action,
     AgentResult,
     AnalysisReport,
     AnalysisRequest,
+    EngineStatus,
+    Evidence,
     LLMOpinion,
     Verdict,
+    severity_for_score,
+)
+
+_SKIP_NOTE_HINTS = (
+    "no url supplied", "no email metadata", "no message text",
+    "no attachments", "no threat-intel feed configured",
+    "no recruitment context", "network checks off", "deep scan off",
+    "no domain to inspect", "no url to deep-scan",
+    "no phone number supplied", "no qr payload supplied",
 )
 
 
@@ -128,10 +147,40 @@ class Orchestrator:
     # -- main entry point --------------------------------------------------- #
     def analyse(self, req: AnalysisRequest) -> AnalysisReport:
         req.validate()
+        event = event_from_request(req)
         req = self._merge_qr_payload(req)
-        agents = [agent(req) for agent in DETERMINISTIC_AGENTS]
+        agents: list[AgentResult] = []
+        engine_status: list[EngineStatus] = []
+        for agent in ALL_AGENTS:
+            name = getattr(agent, "__name__", "agent").removesuffix("_agent")
+            try:
+                result = agent(req)
+            except Exception as exc:  # noqa: BLE001 - never crash analysis
+                result = AgentResult(agent=name, score=0, confidence=0.0,
+                                     notes=[f"Engine failed: {exc}"])
+                engine_status.append(EngineStatus(
+                    name=result.agent, status="failed", evidence_count=0,
+                    detail=str(exc)[:200]))
+                agents.append(result)
+                continue
+            notes = " ".join(result.notes).lower()
+            skipped = (not result.evidence
+                       and any(hint in notes for hint in _SKIP_NOTE_HINTS))
+            engine_status.append(EngineStatus(
+                name=result.agent,
+                status="skipped" if skipped else "ok",
+                evidence_count=len(result.evidence),
+                detail=result.notes[0][:200] if skipped and result.notes else "",
+            ))
+            agents.append(result)
+        _by_code: dict[str, Evidence] = {}
+        for agent in agents:
+            for e in agent.evidence:
+                key = "macro_document" if e.code in ("macro_document", "macro_enabled_document") else f"{e.agent}:{e.code}:{e.detail}"
+                if key not in _by_code or e.points > _by_code[key].points:
+                    _by_code[key] = e
         evidence = sorted(
-            (e for agent in agents for e in agent.evidence),
+            _by_code.values(),
             key=lambda e: e.points, reverse=True,
         )
         deterministic_score = max(0, min(100, sum(e.points for e in evidence)))
@@ -155,6 +204,16 @@ class Orchestrator:
 
         verdict = _verdict_for(final_score)
         summary = self._summarise(verdict, final_score, evidence, usable, mode_label)
+        for opinion in opinions:
+            engine_status.append(EngineStatus(
+                name=f"llm:{opinion.provider}",
+                status="failed" if opinion.error else "ok",
+                evidence_count=len(opinion.reasons),
+                detail=(opinion.error or "")[:200]))
+        if not opinions:
+            engine_status.append(EngineStatus(
+                name="llm", status="skipped", evidence_count=0,
+                detail=f"LLM mode: {mode_label}"))
         return AnalysisReport(
             verdict=verdict,
             score=final_score,
@@ -167,8 +226,38 @@ class Orchestrator:
             llm_mode=mode_label,
             indicators={"urls": extract_urls(req),
                         "phone_number": req.phone_number,
-                        "qr_payload": bool(req.qr_payload)},
+                        "qr_payload": bool(req.qr_payload),
+                        **event.indicators.to_dict()},
+            severity=severity_for_score(final_score).value,
+            missing_information=self._missing_information(req, engine_status),
+            engine_status=engine_status,
+            analysis_timestamp=datetime.now(UTC).isoformat(),
+            source_reliability=event.source_reliability,
+            event_id=event.id,
+            channel=event.channel.value,
         )
+
+    @staticmethod
+    def _missing_information(req: AnalysisRequest,
+                             engine_status: list[EngineStatus]) -> list[str]:
+        missing = []
+        if not req.url and not req.qr_payload:
+            missing.append("No URL supplied; link destination not assessed.")
+        if not (req.text or req.image_text):
+            missing.append("No message text supplied; social-engineering "
+                           "content not assessed.")
+        if not (req.sender or req.email_headers):
+            missing.append("No sender or email headers; authentication "
+                           "(SPF/DKIM/DMARC) not assessed.")
+        if not req.network_checks:
+            missing.append("Network checks off; DNS/TLS/domain age unknown.")
+        if not req.deep_scan:
+            missing.append("Deep scan off; landing-page behaviour unknown.")
+        for status in engine_status:
+            if status.status == "failed":
+                missing.append(f"Engine '{status.name}' failed: "
+                               f"{status.detail}")
+        return missing
 
     @staticmethod
     def _merge_qr_payload(req: AnalysisRequest) -> AnalysisRequest:
