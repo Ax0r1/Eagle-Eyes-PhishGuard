@@ -17,7 +17,9 @@ winner at random.
 
 from __future__ import annotations
 
+import re
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 from .agents import DETERMINISTIC_AGENTS, extract_urls
 from .config import Settings
@@ -126,6 +128,7 @@ class Orchestrator:
     # -- main entry point --------------------------------------------------- #
     def analyse(self, req: AnalysisRequest) -> AnalysisReport:
         req.validate()
+        req = self._merge_qr_payload(req)
         agents = [agent(req) for agent in DETERMINISTIC_AGENTS]
         evidence = sorted(
             (e for agent in agents for e in agent.evidence),
@@ -162,8 +165,22 @@ class Orchestrator:
             agents=agents,
             llm_opinions=opinions,
             llm_mode=mode_label,
-            indicators={"urls": extract_urls(req)},
+            indicators={"urls": extract_urls(req),
+                        "phone_number": req.phone_number,
+                        "qr_payload": bool(req.qr_payload)},
         )
+
+    @staticmethod
+    def _merge_qr_payload(req: AnalysisRequest) -> AnalysisRequest:
+        """Route a decoded QR payload through the URL/text pipeline."""
+        payload = (req.qr_payload or "").strip()
+        if not payload:
+            return req
+        if re.match(r"https?://", payload, re.I) and not req.url:
+            return replace(req, url=payload)
+        if payload not in (req.text or ""):
+            return replace(req, text=((req.text or "") + "\n" + payload).strip())
+        return req
 
     @staticmethod
     def _summarise(verdict, score, evidence, usable, mode_label) -> str:

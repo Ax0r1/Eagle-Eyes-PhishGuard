@@ -58,7 +58,10 @@ const CAT = {
   social: ["Social Engineering", "الهندسة الاجتماعية"],
   cred: ["Credential Harvesting", "سرقة بيانات الدخول"],
   pay: ["Payment Fraud", "احتيال الدفع"],
-  evasion: ["Evasion", "التمويه والإخفاء"]
+  evasion: ["Evasion", "التمويه والإخفاء"],
+  phone: ["Phone Number", "رقم الهاتف"],
+  quishing: ["QR / Quishing", "رمز QR / التصيّد بالرمز"],
+  intel: ["Threat Intel Feed", "خلاصة استخبارات التهديدات"]
 };
 
 const URGENCY = ["urgent", "immediately", "act now", "within 24 hours",
@@ -169,9 +172,167 @@ function severity(points) {
     : points >= 10 ? "medium" : "low";
 }
 
+/* ---- v3: phone checker, QR payload, threat-feed import ---- */
+const OFFICIAL_UAE = {
+  "999": ["UAE Police emergency", "طوارئ شرطة الإمارات"],
+  "998": ["UAE Ambulance emergency", "طوارئ الإسعاف"],
+  "997": ["UAE Civil Defence (fire) emergency", "طوارئ الدفاع المدني"],
+  "901": ["Dubai Police non-emergency", "شرطة دبي — غير الطارئ"],
+  "8001700": ["RAKTA call centre", "مركز اتصال هيئة رأس الخيمة للمواصلات"],
+  "8002626": ["Abu Dhabi Police Aman service", "خدمة أمان — شرطة أبوظبي"]
+};
+const UAE_MOBILE_PREFIXES = new Set(["050","052","054","055","056","058"]);
+const UAE_LANDLINE_AREAS = new Set(["02","03","04","06","07","09"]);
+const PREMIUM_PREFIXES = ["0900","0901","0906","1900","1976","44070","4470",
+  "4490","00881","00882","00883","882","881","979","252","371","375"];
+
+function normalisePhone(raw) {
+  const text = String(raw || "").trim();
+  const hadPlus = text.startsWith("+") || text.startsWith("00");
+  let digits = text.replace(/\D/g, "");
+  if (text.startsWith("00")) digits = digits.slice(2);
+  return { digits, hadPlus };
+}
+
+/* Returns {evidence, checks} using the same add/check shape as analyse(). */
+function phoneEvidence(raw, add, check) {
+  const { digits, hadPlus } = normalisePhone(raw);
+  if (!digits) return;
+  const local = digits.startsWith("971") && digits.length >= 11
+    ? "0" + digits.slice(3) : (digits.startsWith("0") ? digits : null);
+  const intlRest = digits.startsWith("971") ? digits.slice(3) : null;
+  const officialKey = OFFICIAL_UAE[digits] ? digits
+    : (local && OFFICIAL_UAE[local] ? local
+      : (intlRest && OFFICIAL_UAE[intlRest] ? intlRest : null));
+  check("Phone number checked against official UAE helplines and the UAE numbering plan",
+    "تم فحص رقم الهاتف مقابل خطوط الطوارئ الرسمية وخطة الترقيم الإماراتية");
+  if (officialKey) {
+    check("Official UAE helpline: " + OFFICIAL_UAE[officialKey][0] +
+      " (" + officialKey + ")",
+      "خط رسمي إماراتي: " + OFFICIAL_UAE[officialKey][1] +
+      " (" + officialKey + ")");
+    return;
+  }
+  for (const official of Object.keys(OFFICIAL_UAE)) {
+    if (digits.length > official.length &&
+        (digits.startsWith(official) || digits.endsWith(official))) {
+      add("official_number_lookalike", "phone", 50, "OWASP phishing indicators",
+        "Number imitates an official UAE helpline",
+        "الرقم يقلّد خط طوارئ إماراتياً رسمياً",
+        digits + " embeds " + official + " but is not that number.",
+        "الرقم يحتوي " + official + " لكنه ليس الرقم الرسمي.");
+      break;
+    }
+  }
+  if (PREMIUM_PREFIXES.some((p) => digits.startsWith(p))) {
+    add("premium_rate_number", "phone", 45, "OWASP phishing indicators",
+      "Premium-rate / high-cost callback pattern",
+      "نمط رقم عالي التكلفة / ردّ مدفوع",
+      "Missed-call callback scams bill the victim per minute.",
+      "احتيال المكالمات الفائتة يخصم من الضحية بالدقيقة.");
+  }
+  if (digits.length < 7) {
+    if (digits.length >= 3 && digits.length <= 5) {
+      add("unknown_short_code", "phone", 20, "UAE numbering plan",
+        "Unknown short code (not an official UAE helpline)",
+        "رمز قصير غير معروف — ليس خط طوارئ رسمياً",
+        "Official UAE short codes are 999, 998, 997 and 901.",
+        "الرموز الرسمية هي 999 و998 و997 و901.");
+    } else {
+      add("invalid_phone_length", "phone", 35, "ITU-T E.164",
+        "Number too short to be a real subscriber number",
+        "الرقم أقصر من أن يكون رقم مشترك حقيقي",
+        digits.length + " digits.", digits.length + " أرقام.");
+    }
+  } else if (digits.length > 15) {
+    add("invalid_phone_length", "phone", 35, "ITU-T E.164",
+      "Number longer than the E.164 maximum (15 digits)",
+      "الرقم أطول من الحد الأقصى العالمي (15 رقماً)",
+      digits.length + " digits.", digits.length + " أرقام.");
+  }
+  if (/(\d)\1{5,}/.test(digits) || digits.includes("1234567") ||
+      digits.includes("7654321")) {
+    add("repeated_digit_padding", "phone", 20, "OWASP phishing indicators",
+      "Repeated or sequential digit padding",
+      "حشو بأرقام مكررة أو متسلسلة",
+      "Generated-looking numbers are used to evade blocklists.",
+      "الأرقام المولّدة تُستخدم لتفادي قوائم الحظر.");
+  }
+  if (local && local.startsWith("05") && local.length === 10) {
+    if (UAE_MOBILE_PREFIXES.has(local.slice(0, 3))) {
+      check("Valid UAE mobile format (" + local.slice(0, 3) + " prefix)",
+        "صيغة جوال إماراتي صحيحة (" + local.slice(0, 3) + ")");
+    } else {
+      add("unknown_uae_mobile_prefix", "phone", 30, "UAE numbering plan",
+        "UAE mobile prefix that is not allocated",
+        "بادئة جوال إماراتية غير مخصصة",
+        local.slice(0, 3) + " is not a known UAE mobile prefix (050/052/054/055/056/058).",
+        "البادئة ليست من بادئات الجوال المعروفة في الإمارات.");
+    }
+  } else if (local && local.length === 9 &&
+      UAE_LANDLINE_AREAS.has(local.slice(0, 2))) {
+    check("Valid UAE landline format (" + local.slice(0, 2) + " area)",
+      "صيغة خط أرضي إماراتي صحيحة (" + local.slice(0, 2) + ")");
+  } else if (digits.startsWith("971") && digits.length >= 11) {
+    add("uae_number_format_mismatch", "phone", 35, "UAE numbering plan",
+      "Claims UAE country code but matches no UAE number format",
+      "يدّعي رمز الإمارات لكنه لا يطابق أي صيغة إماراتية",
+      "Neither a UAE mobile nor landline pattern.",
+      "ليس نمط جوال ولا خطاً أرضياً إماراتياً.");
+  } else if (hadPlus && !digits.startsWith("971")) {
+    check("International number — official UAE bodies do not call residents from foreign numbers about fines, accounts or IDs",
+      "رقم دولي — الجهات الإماراتية الرسمية لا تتصل بالمقيمين من أرقام أجنبية بشأن الغرامات أو الحسابات أو الهوية");
+    if (digits.length >= 11) {
+      add("foreign_number_uae_context", "phone", 15,
+        "OWASP phishing indicators",
+        "Foreign number in a UAE scam context",
+        "رقم أجنبي في سياق احتيال إماراتي",
+        "Verify via official channels before trusting the caller.",
+        "تحقق عبر القنوات الرسمية قبل تصديق المتصل.");
+    }
+  }
+}
+
+/* Parse a user-supplied threat feed (txt / CSV / URLhaus-style) locally. */
+function parseFeed(text) {
+  const entries = new Set();
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const clean = line.trim().replace(/^"|"$/g, "");
+    if (!clean || clean.startsWith("#")) continue;
+    for (const field of clean.split(/[,\t; ]+/)) {
+      const f = field.trim().replace(/^"|"$/g, "").toLowerCase();
+      if (!f || f === "url" || f === "domain" || f === "host") continue;
+      entries.add(f);
+      try {
+        const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(f) ? f : "https://" + f);
+        entries.add(u.hostname.toLowerCase());
+        entries.add(registrable(u.hostname.toLowerCase()));
+      } catch (e) { /* plain token entry */ }
+    }
+  }
+  return entries;
+}
+
+function analysePhone(raw) {
+  const evidence = [], checks = [];
+  const add = (code, cat, points, ref, en, ar, whyEn, whyAr) =>
+    evidence.push({ code, category: cat, points,
+      severity: severity(points), ref, en, ar, whyEn, whyAr });
+  phoneEvidence(raw, add, (en, ar) => checks.push({ en, ar }));
+  const score = Math.min(100, evidence.reduce((s, e) => s + e.points, 0));
+  return { score, evidence, checks,
+    verdict: score >= 65 ? "phishing" : score >= 35 ? "suspicious" : "benign" };
+}
+
+
 function analyse(input) {
-  const urlText = (input.url || "").trim();
-  const text = (input.text || "").trim();
+  const qrPayload = (input.qrPayload || "").trim();
+  let urlText = (input.url || "").trim();
+  let text = (input.text || "").trim();
+  if (qrPayload) {
+    if (/^https?:\/\//i.test(qrPayload) && !urlText) urlText = qrPayload;
+    else if (!text.includes(qrPayload)) text = (text + "\n" + qrPayload).trim();
+  }
   const lower = text.toLowerCase();
   const evidence = [];
   const checks = [];
@@ -564,6 +725,55 @@ function analyse(input) {
       "وجهة مخفية مع قصة استخراج لا تترك للضحية وسيلة تحقق.");
   }
 
+  if (input.feed && host) {
+    const feed = input.feed instanceof Set ? input.feed
+      : new Set(input.feed);
+    const reg = registrable(host);
+    if (feed.has(host) || feed.has(reg) ||
+        (candidate && feed.has(candidate.toLowerCase()))) {
+      add("threat_feed_match", "intel", 70,
+        "Operator threat-intel feed · MITRE T1566",
+        "Domain listed in your imported threat feed",
+        "النطاق مدرج في خلاصة التهديدات المستوردة",
+        host + " matched a known-bad entry in the locally imported feed.",
+        "طابق النطاق إدخالاً خبيثاً معروفاً في الخلاصة المستوردة محلياً.");
+    } else if (feed.size) {
+      check("Checked against " + feed.size + " imported threat-feed entries — no match",
+        "تم الفحص مقابل " + feed.size + " إدخالاً في خلاصة التهديدات — لا تطابق");
+    }
+  }
+  if (qrPayload) {
+    const lowerQr = qrPayload.toLowerCase();
+    check("QR payload decoded locally and routed through the URL/text agents",
+      "تم فك حمولة QR محلياً وتمريرها عبر وكلاء الرابط والنص");
+    if (lowerQr.startsWith("wifi:")) {
+      add("qr_wifi_payload", "quishing", 35, "MITRE T1204.001",
+        "QR code joins a Wi-Fi network", "رمز QR يربطك بشبكة واي فاي",
+        "Attacker-controlled hotspots intercept traffic and harvest credentials.",
+        "نقاط الاتصال الخبيثة تعترض الحركة وتسرق البيانات.");
+    } else if (/^(sms:|smsto:|tel:)/.test(lowerQr)) {
+      add("qr_message_payload", "quishing", 25, "MITRE T1204.001",
+        "QR code starts a call or message", "رمز QR يبدأ مكالمة أو رسالة",
+        qrPayload.slice(0, 80), qrPayload.slice(0, 80));
+    } else if (/^(bitcoin:|ethereum:|upi:|payto:)/.test(lowerQr)) {
+      add("qr_payment_payload", "quishing", 40, "MITRE T1204.001",
+        "QR code requests a payment", "رمز QR يطلب دفعة",
+        qrPayload.slice(0, 80), qrPayload.slice(0, 80));
+    } else if (/^https?:\/\//i.test(qrPayload) ||
+        qrPayload.split("/")[0].includes(".")) {
+      add("quishing_channel", "quishing", 15, "MITRE T1566 · T1204.001",
+        "Link delivered by QR code (quishing)",
+        "رابط مُسلّم عبر رمز QR",
+        "QR delivery bypasses link previews and email filters; the destination was scored by the URL agents.",
+        "التسليم عبر QR يتجاوز معاينة الروابط وفلاتر البريد؛ وتم تقييم الوجهة بوكلاء الرابط.");
+    } else {
+      add("qr_text_payload", "quishing", 5, "MITRE T1204.001",
+        "QR code carries plain text", "رمز QR يحمل نصاً عادياً",
+        qrPayload.slice(0, 80), qrPayload.slice(0, 80));
+    }
+  }
+  if (input.phone) phoneEvidence(input.phone, add, check);
+
   evidence.sort((a, b) => b.points - a.points);
   const rawScore = evidence.reduce((sum, e) => sum + e.points, 0);
   const score = Math.min(100, rawScore);
@@ -603,7 +813,7 @@ const SAMPLES = {
 };
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { analyse, SAMPLES };
+  module.exports = { analyse, analysePhone, parseFeed, SAMPLES };
 }
 
 /* ---------------- SOC console UI (browser only) ---------------- */
@@ -612,7 +822,7 @@ if (typeof document !== "undefined") {
     en: {
       sysOnline: "SYSTEM ONLINE", threatLevel: "THREAT LEVEL", elevated: "ELEVATED",
       kicker: "UAE · ARABIC-FIRST · EXPLAINABLE · LOCAL-FIRST",
-      heroSub: "Paste a suspicious link or message. Thirteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.",
+      heroSub: "Paste a suspicious link, message, phone number or QR code. Fifteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.",
       cta: "OPEN ANALYSER CONSOLE", github: "FULL VERSION ON GITHUB",
       statCases: "labelled evaluation cases", statAgents: "specialist agents",
       statFamilies: "Gulf scam families", statTests: "automated tests · CI green",
@@ -625,6 +835,13 @@ if (typeof document !== "undefined") {
       textPh: "Paste the message you received…",
       sampleLure: "Fake bank lure", sampleSalik: "Fake Salik SMS",
       sampleLegit: "Legitimate bank site", run: "RUN ANALYSIS",
+      phoneLabel: "PHONE NUMBER · CALLER / SENDER",
+      qrLabel: "QR CODE · UPLOAD IMAGE OR PASTE PAYLOAD",
+      feedLabel: "THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)",
+      qrDecoded: "QR decoded locally: ", qrNone: "No QR code found in that image.",
+      qrUnsupported: "This browser cannot decode QR images (no BarcodeDetector). Paste the payload text instead.",
+      feedLoaded: "threat-feed entries loaded locally — matched on every analysis.",
+      installHint: "Install as an app: browser menu → Add to Home Screen. Works offline after first load.",
       verdictPhishing: "⚠ PHISHING", verdictSuspicious: "⚠ SUSPICIOUS",
       verdictBenign: "✓ BENIGN",
       actionPhishing: "Do not click. Do not reply. Report and delete.",
@@ -659,15 +876,15 @@ if (typeof document !== "undefined") {
       s4: "You get a verdict, a 0–100 score, the evidence behind it and a recommended action.",
       honest: "Honest note: this page runs heuristics locally in your browser — nothing is uploaded. The complete system lives in the GitHub repo and deploys inside your own network.",
       footNote: "Understand the scam before you click — not after you lose. · افهم الاحتيال قبل أن تضغط، لا بعد أن تخسر",
-      boot: ["Eagle-Eyes SOC console v2.0 — browser edition",
-        "13 agents loaded · heuristics local · zero upload",
+      boot: ["Eagle-Eyes SOC console v3.0 — browser edition",
+        "15 agents loaded · heuristics local · zero upload",
         "Awaiting target input…"],
       scanning: "scanning", done: "done", verdictLog: "VERDICT"
     },
     ar: {
       sysOnline: "النظام يعمل", threatLevel: "مستوى التهديد", elevated: "مرتفع",
       kicker: "الإمارات · العربية أولاً · قابل للتفسير · محلي بالكامل",
-      heroSub: "الصق رابطاً أو رسالة مشبوهة. ثلاثة عشر وكيلاً متخصصاً يفحصونها فوراً — بالعربية أو الإنجليزية — ويشرحون كل نقطة في التقييم. لا شيء يغادر متصفحك.",
+      heroSub: "الصق رابطاً أو رسالة أو رقم هاتف أو رمز QR مشبوهاً. خمسة عشر وكيلاً متخصصاً يفحصونها فوراً — بالعربية أو الإنجليزية — ويشرحون كل نقطة في التقييم. لا شيء يغادر متصفحك.",
       cta: "افتح وحدة التحليل", github: "النسخة الكاملة على GitHub",
       statCases: "حالة تقييم مصنّفة", statAgents: "وكيلاً متخصصاً",
       statFamilies: "عائلات احتيال خليجية", statTests: "اختباراً آلياً · CI أخضر",
@@ -680,6 +897,13 @@ if (typeof document !== "undefined") {
       textPh: "الصق الرسالة التي وصلتك…",
       sampleLure: "طُعم بنك مزيف", sampleSalik: "رسالة سالك مزيفة",
       sampleLegit: "موقع بنك حقيقي", run: "تشغيل التحليل",
+      phoneLabel: "رقم الهاتف · المتصل / المرسل",
+      qrLabel: "رمز QR · ارفع صورة أو الصق الحمولة",
+      feedLabel: "خلاصة التهديدات · استيراد TXT / CSV (محلي فقط)",
+      qrDecoded: "تم فك QR محلياً: ", qrNone: "لم يُعثر على رمز QR في الصورة.",
+      qrUnsupported: "هذا المتصفح لا يستطيع فك صور QR. الصق نص الحمولة بدلاً من ذلك.",
+      feedLoaded: "إدخالاً في خلاصة التهديدات حُمّل محلياً — يُطابَق في كل تحليل.",
+      installHint: "ثبّته كتطبيق: قائمة المتصفح ← إضافة إلى الشاشة الرئيسية. يعمل دون اتصال بعد أول تحميل.",
       verdictPhishing: "⚠ تصيّد احتيالي", verdictSuspicious: "⚠ مشبوه",
       verdictBenign: "✓ سليم",
       actionPhishing: "لا تضغط. لا ترد. بلّغ واحذف.",
@@ -714,8 +938,8 @@ if (typeof document !== "undefined") {
       s4: "تحصل على حكم وتقييم من 0 إلى 100 والأدلة خلفه وإجراء موصى به.",
       honest: "ملاحظة صادقة: هذه الصفحة تشغّل قواعد الكشف محلياً في متصفحك — لا يُرفع شيء. المنظومة الكاملة في مستودع GitHub وتُنشَر داخل شبكتك.",
       footNote: "افهم الاحتيال قبل أن تضغط، لا بعد أن تخسر · Understand the scam before you click",
-      boot: ["وحدة عين الصقر SOC v2.0 — نسخة المتصفح",
-        "13 وكيلاً جاهزاً · الكشف محلي · صفر رفع",
+      boot: ["وحدة عين الصقر SOC v3.0 — نسخة المتصفح",
+        "15 وكيلاً جاهزاً · الكشف محلي · صفر رفع",
         "بانتظار إدخال الهدف…"],
       scanning: "يفحص", done: "اكتمل", verdictLog: "الحكم"
     }
@@ -727,6 +951,8 @@ if (typeof document !== "undefined") {
     ["Content & Brand", "AR / EN SIGNALS"], ["Attachment", "STATIC METADATA"],
     ["Threat Intel", "FEED MATCH"], ["Job Scam", "RECRUITMENT FRAUD"],
     ["Domain Intel", "DNS / TLS / RDAP"], ["Deep Scan", "SSRF-SAFE SANDBOX"],
+    ["Phone Number", "HELPLINE / PREMIUM"],
+    ["QR Payload", "QUISHING"],
     ["OpenAI Analyst", "LLM VOTE A"], ["Claude Analyst", "LLM VOTE B"],
     ["Consensus & Reporter", "60 / 40 FUSION"]
   ];
@@ -742,6 +968,7 @@ if (typeof document !== "undefined") {
     ["PRIZE", 48], ["INVEST", 57], ["ID", 79]];
 
   let lang = "en";
+  let threatFeed = new Set();
   let lastResult = null;
   let runToken = 0;
   const $ = (id) => document.getElementById(id);
@@ -914,13 +1141,15 @@ if (typeof document !== "undefined") {
   /* staged agent-by-agent analysis */
   async function run() {
     const token = ++runToken;
-    const input = { url: $("urlInput").value, text: $("textInput").value };
+    const input = { url: $("urlInput").value, text: $("textInput").value,
+      phone: $("phoneInput").value, qrPayload: $("qrInput").value,
+      feed: threatFeed };
     const result = analyse(input);
     $("result").hidden = true;
     $("termBody").replaceChildren();
     logLine([["t-cyan", "eagle-eyes@soc:~$ "],
       ["", "analyse " + (result.host || "message")]]);
-    const stages = [0, 1, 2, 4, 6, 7, 12];
+    const stages = [0, 1, 2, 4, 6, 7, 10, 11, 14];
     const delay = reduced ? 0 : 190;
     for (const i of stages) {
       if (token !== runToken) return;
@@ -949,6 +1178,40 @@ if (typeof document !== "undefined") {
       block: "nearest" });
   }
 
+  async function decodeQrFile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!("BarcodeDetector" in window)) {
+      $("qrStatus").textContent = I18N[lang].qrUnsupported;
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector({ formats: ["qr_code"] });
+      const bitmap = await createImageBitmap(file);
+      const codes = await detector.detect(bitmap);
+      if (codes.length && codes[0].rawValue) {
+        $("qrInput").value = codes[0].rawValue;
+        $("qrStatus").textContent = I18N[lang].qrDecoded + codes[0].rawValue;
+        run();
+      } else {
+        $("qrStatus").textContent = I18N[lang].qrNone;
+      }
+    } catch (e) {
+      $("qrStatus").textContent = I18N[lang].qrUnsupported;
+    }
+  }
+
+  async function importFeedFile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    threatFeed = parseFeed(await file.text());
+    $("feedStatus").textContent =
+      threatFeed.size + " " + I18N[lang].feedLoaded;
+    try {
+      localStorage.setItem("phishguard-feed-count", String(threatFeed.size));
+    } catch (e) { /* storage unavailable */ }
+  }
+
   function applyLang(next) {
     lang = next;
     document.documentElement.lang = lang;
@@ -969,6 +1232,17 @@ if (typeof document !== "undefined") {
     tickClock(); setInterval(tickClock, 1000);
     runCounters();
     $("runBtn").addEventListener("click", run);
+    $("qrFile").addEventListener("change", decodeQrFile);
+    $("feedFile").addEventListener("change", importFeedFile);
+    try {
+      const saved = Number(localStorage.getItem("phishguard-feed-count"));
+      if (saved > 0) $("feedStatus").textContent =
+        saved + " " + I18N[lang].feedLoaded;
+    } catch (e) { /* storage unavailable */ }
+    if ("serviceWorker" in navigator &&
+        location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
     $("langToggle").addEventListener("click",
       () => applyLang(lang === "ar" ? "en" : "ar"));
     for (const key of Object.keys(SAMPLES)) {

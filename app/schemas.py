@@ -59,6 +59,8 @@ class AnalysisRequest:
     url: str | None = None
     text: str | None = None
     image_text: str | None = None  # OCR text extracted from a screenshot
+    phone_number: str | None = None  # caller/sender number to check
+    qr_payload: str | None = None  # decoded QR-code payload (quishing)
     subject: str | None = None
     sender: str | None = None
     reply_to: str | None = None
@@ -78,12 +80,12 @@ class AnalysisRequest:
 
     def validate(self) -> None:
         if not any(
-            [self.url, self.text, self.image_text,
-             self.email_headers, self.attachments]
+            [self.url, self.text, self.image_text, self.phone_number,
+             self.qr_payload, self.email_headers, self.attachments]
         ):
             raise ValueError(
                 "Provide at least one of: url, text, image_text, "
-                "email_headers, attachments"
+                "phone_number, qr_payload, email_headers, attachments"
             )
         if self.url and len(self.url) > 4096:
             raise ValueError("url is too long")

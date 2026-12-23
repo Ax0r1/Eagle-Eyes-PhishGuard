@@ -35,6 +35,8 @@ see `docs/evaluation.md` for numbers and honest caveats).
 | Deep Scan | SSRF-safe page inspection: credential/card/OTP forms, cross-host form posts, hidden redirects — no JS, no form submission |
 | Domain Intel | Opt-in DNS, TLS certificate and domain-age (RDAP) checks with SSRF protections; never fetches the suspicious page |
 | Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic) |
+| Phone Number | Official UAE helpline allowlist (999/998/997/901, RAKTA 8001700, Aman 8002626), UAE numbering-plan checks, premium-rate callback and helpline-lookalike patterns |
+| QR Payload | Decoded QR payloads (quishing) routed through the URL/text agents, plus Wi-Fi/payment/call payload detection |
 | Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
 | Consensus & Risk | Deterministic evidence (60%) + LLM opinions (40%); agreement raises confidence, disagreement falls back to the evidence |
 | Reporter | Explainable report with evidence, indicators and a recommended action |
@@ -63,6 +65,22 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Or with Docker: `docker compose up --build`.
+
+## v3.0 — phone, QR, PWA and feed import
+
+- **Phone checker** (web + CLI `--phone` + API `phone_number`): official
+  UAE helplines score benign; premium-rate callback numbers, helpline
+  lookalikes and unallocated UAE prefixes are flagged with evidence.
+- **QR checker** (web image decode via the native BarcodeDetector API,
+  pasted payload, CLI `--qr-payload`, API `qr_payload`): the decoded
+  destination is scored by the same agents as a link, with quishing
+  evidence on top.
+- **Installable PWA**: the web edition ships a manifest and service
+  worker, so it installs to the home screen and the analyser works
+  offline after first load.
+- **Browser threat-feed import**: load a txt/CSV/URLhaus-style feed in
+  the web console; matching domains score critical threat-intel
+  evidence. The feed never leaves the device.
 
 ## Chrome extension
 

@@ -6,6 +6,10 @@
 <title>Eagle-Eyes PhishGuard — عين الصقر | SOC Console</title>
 <meta name="description" content="Multi-agent anti-phishing platform built for the UAE. Arabic-first scam detection, deep-scan sandbox, dual-LLM consensus.">
 <link rel="stylesheet" href="site.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#071224">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 
@@ -30,16 +34,16 @@
     <p class="hero-kicker mono"><span class="amber">▸</span> <span data-i18n="kicker">UAE · ARABIC-FIRST · EXPLAINABLE · LOCAL-FIRST</span></p>
     <h1 class="hero-title">Eagle-Eyes <span class="gold">PhishGuard</span></h1>
     <p class="hero-ar" lang="ar" dir="rtl">عين الصقر — حارس التصيّد</p>
-    <p class="hero-sub" data-i18n="heroSub">Paste a suspicious link or message. Thirteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.</p>
+    <p class="hero-sub" data-i18n="heroSub">Paste a suspicious link or message. Fifteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.</p>
     <div class="hero-cta">
       <a class="btn btn-gold" href="#console" data-i18n="cta">OPEN ANALYSER CONSOLE</a>
       <a class="btn btn-ghost" href="https://github.com/Ax0r1/Eagle-Eyes-PhishGuard" target="_blank" rel="noopener" data-i18n="github">FULL VERSION ON GITHUB</a>
     </div>
     <div class="hero-stats glass">
       <div class="hstat"><b class="counter" data-target="132">132</b><span data-i18n="statCases">labelled evaluation cases</span></div>
-      <div class="hstat"><b class="counter" data-target="13">13</b><span data-i18n="statAgents">specialist agents</span></div>
+      <div class="hstat"><b class="counter" data-target="15">15</b><span data-i18n="statAgents">specialist agents</span></div>
       <div class="hstat"><b class="counter" data-target="11">11</b><span data-i18n="statFamilies">Gulf scam families</span></div>
-      <div class="hstat"><b class="counter" data-target="74">74</b><span data-i18n="statTests">automated tests · CI green</span></div>
+      <div class="hstat"><b class="counter" data-target="87">87</b><span data-i18n="statTests">automated tests · CI green</span></div>
       <div class="hstat"><b>0</b><span data-i18n="statFp">false positives on evaluation set</span></div>
     </div>
   </div>
@@ -67,6 +71,18 @@
         </label>
         <label class="fld"><span class="fld-label mono" data-i18n="textLabel">MESSAGE TEXT · SMS / WHATSAPP / EMAIL</span>
           <textarea id="textInput" rows="4" spellcheck="false" placeholder="Paste the message you received…"></textarea>
+        </label>
+        <label class="fld"><span class="fld-label mono" data-i18n="phoneLabel">PHONE NUMBER · CALLER / SENDER</span>
+          <input id="phoneInput" type="tel" inputmode="tel" autocomplete="off" spellcheck="false" placeholder="+971 5x xxx xxxx · 999 · 8001700">
+        </label>
+        <label class="fld"><span class="fld-label mono" data-i18n="qrLabel">QR CODE · UPLOAD IMAGE OR PASTE PAYLOAD</span>
+          <input id="qrFile" type="file" accept="image/*">
+          <textarea id="qrInput" rows="2" spellcheck="false" placeholder="https://… (decoded QR payload)"></textarea>
+          <span class="fld-hint mono" id="qrStatus"></span>
+        </label>
+        <label class="fld"><span class="fld-label mono" data-i18n="feedLabel">THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)</span>
+          <input id="feedFile" type="file" accept=".txt,.csv,text/plain,text/csv">
+          <span class="fld-hint mono" id="feedStatus"></span>
         </label>
         <div class="sample-row">
           <button class="chip chip-red" id="sample-lure" type="button" data-i18n="sampleLure">Fake bank lure</button>
@@ -110,7 +126,7 @@
     <div class="panel">
       <div class="panel-head"><span class="panel-id mono">SOC-02</span>
         <h2 data-i18n="agentsTitle">Agent Fleet</h2>
-        <span class="panel-live mono">13/13</span></div>
+        <span class="panel-live mono">15/15</span></div>
       <ul class="agents" id="agentGrid"></ul>
     </div>
 
@@ -165,6 +181,7 @@
       <li><b class="mono">03</b><p data-i18n="s3">Two LLM analysts vote; consensus combines deterministic evidence (60%) with opinion (40%).</p></li>
       <li><b class="mono">04</b><p data-i18n="s4">You get a verdict, a 0–100 score, the evidence behind it and a recommended action.</p></li>
     </ol>
+    <p class="honest mono" data-i18n="installHint">Install as an app: browser menu → Add to Home Screen. Works offline after first load.</p>
     <p class="honest mono" data-i18n="honest">Honest note: this page runs heuristics locally in your browser — nothing is uploaded. The complete system lives in the GitHub repo and deploys inside your own network.</p>
   </section>
 </main>

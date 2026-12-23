@@ -28,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--image", help="screenshot to OCR (needs the ocr extra)")
     parser.add_argument("--image-text", help="text already extracted from a screenshot")
     parser.add_argument("--eml", help="analyse a saved .eml email file")
+    parser.add_argument("--phone", help="caller/sender phone number to check")
+    parser.add_argument("--qr-payload", help="decoded QR-code payload to analyse")
     parser.add_argument("--deep-scan", action="store_true",
                         help="SSRF-safe page inspection (no JS, no form submit)")
     parser.add_argument("--network-checks", action="store_true",
@@ -45,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     text = args.text
-    if not args.eml and not args.url and not text and not image_text and not sys.stdin.isatty():
+    if not args.eml and not args.url and not text and not image_text and not args.phone and not args.qr_payload and not sys.stdin.isatty():
         text = sys.stdin.read().strip() or None
 
     if args.eml:
@@ -56,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         request = AnalysisRequest(
             url=args.url, text=text, image_text=image_text, subject=args.subject,
+            phone_number=args.phone, qr_payload=args.qr_payload,
             sender=args.sender, reply_to=args.reply_to,
             use_llm=not args.no_llm, network_checks=args.network_checks,
             deep_scan=args.deep_scan,

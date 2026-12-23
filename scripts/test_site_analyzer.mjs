@@ -2,7 +2,7 @@
 // Run: node scripts/test_site_analyzer.mjs
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { analyse } = require("../docs/site.js");
+const { analyse, analysePhone, parseFeed } = require("../docs/site.js");
 
 // expect: "phishing" | "suspicious" | "benign"; min: minimum score.
 const CASES = [
@@ -53,6 +53,24 @@ const CASES = [
   ["legit etisalat", { url: "https://www.etisalat.ae/en/index.jsp", text: "Your monthly bill is ready." }, "benign", 0],
   ["empty input", { url: "", text: "" }, "benign", 0],
   ["neutral message", { url: "", text: "Meeting moved to 3pm tomorrow, see you there." }, "benign", 0],
+  // ---- v3: QR / quishing ----
+  ["qr fake bank payload", { qrPayload: "https://emiratesnbd-secure-login.example.top/verify" }, "phishing", 85],
+  ["qr salik payload", { qrPayload: "https://salik-fines-pay.example.top/pay" }, "phishing", 65],
+  ["qr wifi payload", { qrPayload: "WIFI:T:WPA;S:FreeAirportWiFi;P:12345678;;" }, "suspicious", 35],
+  ["qr payment payload", { qrPayload: "bitcoin:bc1qexampleaddress?amount=0.5" }, "suspicious", 35],
+  ["qr legit official", { qrPayload: "https://www.adpolice.gov.ae" }, "benign", 0],
+  // ---- v3: phone checker ----
+  ["phone official 999", { phone: "999" }, "benign", 0],
+  ["phone official rakta", { phone: "8001700" }, "benign", 0],
+  ["phone official aman intl", { phone: "+9718002626" }, "benign", 0],
+  ["phone legit uae mobile", { phone: "+971 50 246 8135" }, "benign", 0],
+  ["phone premium callback", { phone: "+19005550199" }, "suspicious", 35],
+  ["phone helpline lookalike", { phone: "9991234567" }, "phishing", 65],
+  ["phone unknown uae prefix", { phone: "0512349876" }, "benign", 0],
+  ["phone repeated padding", { phone: "+971501111111" }, "benign", 0],
+  // ---- v3: threat-feed import ----
+  ["feed match domain", { url: "https://known-bad.example.top/login", feed: parseFeed("# feed\nknown-bad.example.top\nhttps://other-bad.example.xyz/x,2026-01-01") }, "phishing", 65],
+  ["feed no match legit", { url: "https://www.emiratesnbd.com/en", feed: parseFeed("known-bad.example.top") }, "benign", 0],
 ];
 
 let pass = 0;
@@ -73,5 +91,14 @@ for (const [name, input, expect, min] of CASES) {
   rows.push(`${good ? "PASS" : "FAIL"}  ${name.padEnd(28)} expect=${expect}>=${min}  got=${r.verdict} ${r.score} conf=${r.confidence}% ev=${r.evidence.length}`);
 }
 console.log(rows.join("\n"));
-console.log(`\n${pass}/${CASES.length} passed`);
-process.exit(pass === CASES.length ? 0 : 1);
+const phoneChecks = [
+  ["analysePhone 999 benign", analysePhone("999").verdict === "benign" && analysePhone("999").score === 0],
+  ["analysePhone premium suspicious+", analysePhone("+19005550199").score >= 35],
+  ["parseFeed csv+txt", parseFeed("a.example.top\nhttps://b.example.xyz/x,2026").has("b.example.xyz")],
+];
+for (const [name, ok] of phoneChecks) {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}`);
+  if (ok) pass++;
+}
+console.log(`\n${pass}/${CASES.length + phoneChecks.length} passed`);
+process.exit(pass === CASES.length + phoneChecks.length ? 0 : 1);

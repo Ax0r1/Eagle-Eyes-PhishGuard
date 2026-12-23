@@ -17,6 +17,7 @@ from difflib import SequenceMatcher
 from urllib.parse import unquote, urlparse
 
 from . import deep_scan as deep_scan_module
+from .phone import phone_agent, qr_agent
 from . import domain_intel, threat_intel
 from .schemas import AgentResult, AnalysisRequest, Evidence
 
@@ -1020,4 +1021,6 @@ DETERMINISTIC_AGENTS = (
     job_scam_agent,
     domain_intel_agent,
     deep_scan_agent,
+    phone_agent,
+    qr_agent,
 )

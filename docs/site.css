@@ -350,3 +350,6 @@ a{color:var(--cyan)}
 .ev-ref{font-size:.68rem;color:#5d7195;letter-spacing:.06em;margin-top:6px}
 .checks{list-style:none;display:flex;flex-direction:column;gap:5px;color:var(--dim,#93a7c4);font-size:.85rem;padding:0}
 @media (prefers-reduced-motion:reduce){.result.phishing{animation:none}}
+.fld-hint{display:block;margin-top:6px;font-size:.72rem;color:var(--muted);overflow-wrap:anywhere}
+.fld input[type=file]{padding:10px 14px;color:var(--muted);font-size:.85rem}
+.fld input[type=file]::file-selector-button{background:rgba(245,185,66,.14);color:var(--gold);border:1px solid rgba(245,185,66,.45);border-radius:8px;padding:7px 12px;margin-inline-end:10px;cursor:pointer;min-height:36px}
