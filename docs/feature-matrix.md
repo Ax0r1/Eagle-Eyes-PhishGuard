@@ -27,3 +27,20 @@ implemented but needs operator credentials; it never fabricates results.
 | PostgreSQL / Redis / Kafka / Kubernetes | Not yet | SQLite + single process; scale path documented |
 | ClamAV / YARA attachment scanning | Not yet | Metadata-only attachment analysis today |
 | Automated response (block/quarantine integrations) | Not yet | Recommended action only; human executes |
+
+## v5.0 additions (2026-12-23)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Threat intelligence layer (ingest/dedupe/expiry/history/health) | COMPLETE | tests/test_v5_ti.py 10/10 |
+| STIX 2.1 bundle + import | COMPLETE | test_v5_ti.py |
+| TAXII 2.1 client | PARTIAL | client implemented; not live-tested (needs server credentials) |
+| SIEM/SOAR adapters (webhook HMAC, Splunk HEC, Elastic, CEF) | COMPLETE | dry-run tested; live delivery needs endpoints/keys |
+| PostgreSQL + pgvector | PARTIAL | migration + adapter; no live PG in dev env, SQLite fallback |
+| OCR + visual brand impersonation | COMPLETE / OCR PARTIAL | visual tests pass; OCR needs tesseract binary |
+| ClamAV / YARA / sandbox | COMPLETE adapters / PARTIAL engines | unconfigured-honest; YARA match test skipped (yara-python absent) |
+| MIME + SPF/DKIM/DMARC | COMPLETE / DKIM RSA PARTIAL | needs cryptography for RSA verify |
+| SOC incidents + timeline + SLA | COMPLETE | tests/test_v5_soc.py 11/11 |
+| Multi-tenancy org isolation + RBAC | COMPLETE (graph/feedback scoping PARTIAL) | test_v5_soc.py |
+| Monitoring /metrics, deep health, backup/restore | COMPLETE | test_v5_soc.py |
+| Full suite | 163 passed, 1 skipped | pytest 2026-12-23 |

@@ -33,11 +33,25 @@ CREATE TABLE IF NOT EXISTS cases (
     summary TEXT NOT NULL,
     input_kind TEXT NOT NULL,
     request_summary TEXT NOT NULL,
-    report TEXT NOT NULL
+    report TEXT NOT NULL,
+    org_id TEXT NOT NULL DEFAULT 'default'
 );
 CREATE INDEX IF NOT EXISTS idx_cases_created ON cases(created_at);
 CREATE INDEX IF NOT EXISTS idx_cases_verdict ON cases(verdict);
 """
+
+DEFAULT_ORG = "default"
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add org_id to pre-multi-tenancy databases (idempotent)."""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(cases)")}
+    if cols and "org_id" not in cols:
+        conn.execute(
+            "ALTER TABLE cases ADD COLUMN org_id TEXT NOT NULL"
+            " DEFAULT 'default'")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cases_org ON cases(org_id, id)")
 
 
 def _redact_value(value: Any) -> Any:
@@ -84,12 +98,14 @@ class CaseStore:
                                                 check_same_thread=False)
             self._memory_conn.row_factory = sqlite3.Row
             self._memory_conn.executescript(_SCHEMA)
+            _migrate(self._memory_conn)
         else:
             parent = Path(self.path).expanduser().parent
             if str(parent):
                 parent.mkdir(parents=True, exist_ok=True)
             with self._connect() as conn:
                 conn.executescript(_SCHEMA)
+                _migrate(conn)
 
     # -- plumbing ---------------------------------------------------------- #
     def _connect(self) -> sqlite3.Connection:
@@ -135,7 +151,8 @@ class CaseStore:
 
     # -- API --------------------------------------------------------------- #
     def save_case(self, report: dict[str, Any],
-                  request_summary: Any = None) -> int:
+                  request_summary: Any = None,
+                  org_id: str = DEFAULT_ORG) -> int:
         """Store one analysis report (redacted) and return its case id."""
         clean_report = _redact_value(report)
         clean_summary = _redact_value(request_summary)
@@ -144,8 +161,8 @@ class CaseStore:
         def _insert(conn: sqlite3.Connection) -> int:
             cursor = conn.execute(
                 "INSERT INTO cases (created_at, verdict, score, action,"
-                " summary, input_kind, request_summary, report)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " summary, input_kind, request_summary, report, org_id)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     created_at,
                     str(clean_report.get("verdict", "unknown")),
@@ -155,6 +172,7 @@ class CaseStore:
                     _input_kind(request_summary),
                     json.dumps(clean_summary, ensure_ascii=False, default=str),
                     json.dumps(clean_report, ensure_ascii=False, default=str),
+                    org_id or DEFAULT_ORG,
                 ),
             )
             return int(cursor.lastrowid)
@@ -167,32 +185,37 @@ class CaseStore:
         return case_id
 
     def list_cases(self, limit: int = 50,
-                   verdict: str | None = None) -> list[dict[str, Any]]:
+                   verdict: str | None = None,
+                   org_id: str | None = None) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 500))
+        clauses, params = [], []
+        if verdict:
+            clauses.append("verdict = ?"); params.append(verdict)
+        if org_id is not None:
+            clauses.append("org_id = ?"); params.append(org_id)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.append(limit)
 
         def _select(conn: sqlite3.Connection):
-            if verdict:
-                rows = conn.execute(
-                    "SELECT id, created_at, verdict, score, action, summary,"
-                    " input_kind FROM cases WHERE verdict = ?"
-                    " ORDER BY id DESC LIMIT ?",
-                    (verdict, limit),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT id, created_at, verdict, score, action, summary,"
-                    " input_kind FROM cases ORDER BY id DESC LIMIT ?",
-                    (limit,),
-                ).fetchall()
+            rows = conn.execute(
+                "SELECT id, created_at, verdict, score, action, summary,"
+                f" input_kind, org_id FROM cases{where}"
+                " ORDER BY id DESC LIMIT ?", params).fetchall()
             return [dict(row) for row in rows]
 
         return self._run(_select)
 
-    def get_case(self, case_id: int) -> dict[str, Any] | None:
+    def get_case(self, case_id: int,
+                 org_id: str | None = None) -> dict[str, Any] | None:
         def _select(conn: sqlite3.Connection):
-            row = conn.execute(
-                "SELECT * FROM cases WHERE id = ?", (int(case_id),)
-            ).fetchone()
+            if org_id is None:
+                row = conn.execute(
+                    "SELECT * FROM cases WHERE id = ?",
+                    (int(case_id),)).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT * FROM cases WHERE id = ? AND org_id = ?",
+                    (int(case_id), org_id)).fetchone()
             if row is None:
                 return None
             case = dict(row)
@@ -202,34 +225,46 @@ class CaseStore:
 
         return self._run(_select)
 
-    def delete_case(self, case_id: int) -> bool:
+    def delete_case(self, case_id: int,
+                    org_id: str | None = None) -> bool:
         def _delete(conn: sqlite3.Connection) -> bool:
-            cursor = conn.execute(
-                "DELETE FROM cases WHERE id = ?", (int(case_id),))
+            if org_id is None:
+                cursor = conn.execute(
+                    "DELETE FROM cases WHERE id = ?", (int(case_id),))
+            else:
+                cursor = conn.execute(
+                    "DELETE FROM cases WHERE id = ? AND org_id = ?",
+                    (int(case_id), org_id))
             return cursor.rowcount > 0
 
         return self._run(_delete)
 
-    def stats(self) -> dict[str, Any]:
+    def stats(self, org_id: str | None = None) -> dict[str, Any]:
         since = (datetime.now(UTC) - timedelta(days=7)).isoformat()
+
+        where = " WHERE org_id = ?" if org_id is not None else ""
+        org_params = (org_id,) if org_id is not None else ()
 
         def _aggregate(conn: sqlite3.Connection) -> dict[str, Any]:
             total, avg = conn.execute(
                 "SELECT COUNT(*), COALESCE(AVG(score), 0) FROM cases"
-            ).fetchone()
+                + where, org_params).fetchone()
             by_verdict = {
                 row[0]: row[1]
                 for row in conn.execute(
-                    "SELECT verdict, COUNT(*) FROM cases GROUP BY verdict")
+                    "SELECT verdict, COUNT(*) FROM cases" + where
+                    + " GROUP BY verdict", org_params)
             }
             by_action = {
                 row[0]: row[1]
                 for row in conn.execute(
-                    "SELECT action, COUNT(*) FROM cases GROUP BY action")
+                    "SELECT action, COUNT(*) FROM cases" + where
+                    + " GROUP BY action", org_params)
             }
             last_7_days = conn.execute(
-                "SELECT COUNT(*) FROM cases WHERE created_at >= ?", (since,)
-            ).fetchone()[0]
+                "SELECT COUNT(*) FROM cases WHERE created_at >= ?"
+                + (" AND org_id = ?" if org_id is not None else ""),
+                (since, *org_params)).fetchone()[0]
             return {
                 "total": int(total),
                 "by_verdict": {

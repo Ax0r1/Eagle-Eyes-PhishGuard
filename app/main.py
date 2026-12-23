@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -11,8 +12,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import integrations as integrations_mod
-from . import security
+from . import observability, security
 from .cases import CaseStore
+from .incidents import IncidentStore
 from .feedback import FeedbackStore
 from .config import Settings
 from .eml_parser import parse_eml
@@ -39,6 +41,27 @@ def require_role(minimum: str):
 viewer = Depends(require_role("viewer"))
 analyst = Depends(require_role("analyst"))
 admin = Depends(require_role("admin"))
+
+
+def resolve_org(x_api_key: str | None = Header(default=None),
+                x_org_id: str | None = Header(default=None)) -> str:
+    """Tenant for this request.
+
+    A key bound to an org (``key:role:org``) pins the tenant; a
+    conflicting X-Org-Id header is rejected. Unbound keys / open local
+    mode take the header, defaulting to ``default``.
+    """
+    identity = security.authenticate_identity(x_api_key)
+    bound = identity[1] if identity else None
+    if bound:
+        if x_org_id and x_org_id != bound:
+            raise HTTPException(status_code=403,
+                                detail="API key is bound to another org")
+        return bound
+    return (x_org_id or "default").strip() or "default"
+
+
+org_dep = Depends(resolve_org)
 
 app = FastAPI(
     title="Eagle-Eyes-PhishGuard",
@@ -73,8 +96,7 @@ _stores: dict[str, CaseStore] = {}
 
 def get_store() -> CaseStore:
     """Case store for the configured DB path (cached per path)."""
-    import os
-
+    
     path = os.environ.get("PHISHGUARD_CASE_DB", "./phishguard_cases.db")
     if path not in _stores:
         _stores[path] = CaseStore(path)
@@ -95,17 +117,18 @@ def _request_summary(request: AnalysisRequest, kind: str) -> dict:
     }
 
 
-def _save_case(report: dict, request: AnalysisRequest, kind: str) -> dict:
+def _save_case(report: dict, request: AnalysisRequest, kind: str,
+               org_id: str = "default") -> dict:
     try:
         report["case_id"] = get_store().save_case(
-            report, _request_summary(request, kind))
+            report, _request_summary(request, kind), org_id=org_id)
     except Exception:  # noqa: BLE001 - history must never break analysis
         report["case_id"] = None
     return report
 
 
-def _get_case_or_404(case_id: int) -> dict:
-    case = get_store().get_case(case_id)
+def _get_case_or_404(case_id: int, org_id: str = "default") -> dict:
+    case = get_store().get_case(case_id, org_id=org_id)
     if case is None:
         raise HTTPException(status_code=404, detail="case not found")
     return case
@@ -122,6 +145,9 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
+    import time as _time
+
+    _started = _time.perf_counter()
     if request.url.path != "/health":
         identity = request.headers.get("x-api-key") or (
             request.client.host if request.client else "unknown")
@@ -130,6 +156,9 @@ async def security_middleware(request: Request, call_next):
                                 status_code=429,
                                 headers=security.SECURITY_HEADERS)
     response = await call_next(request)
+    observability.METRICS.record_request(
+        request.method, response.status_code,
+        _time.perf_counter() - _started)
     for name, value in security.SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
     return response
@@ -148,7 +177,8 @@ def providers_status(_role: str = viewer) -> dict:
 
 @app.post("/v1/analyse")
 @app.post("/v1/analyze")
-def analyse(payload: AnalyseIn, role: str = analyst) -> dict:
+def analyse(payload: AnalyseIn, role: str = analyst,
+            org_id: str = org_dep) -> dict:
     # Forward only fields the core request contract understands, so API
     # additions (e.g. network_checks) never break older cores.
     data = payload.model_dump()
@@ -160,7 +190,9 @@ def analyse(payload: AnalyseIn, role: str = analyst) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     kind = ("url" if request.url else "email" if request.sender
             else "screenshot" if request.image_text else "message")
-    result = _save_case(report.to_dict(), request, kind)
+    result = _save_case(report.to_dict(), request, kind, org_id)
+    observability.METRICS.record_analysis(
+        str(result.get("verdict")), result.get("engine_status"))
     security.audit("analyse", role, {
         "kind": kind, "case_id": result.get("case_id"),
         "verdict": result.get("verdict"), "score": result.get("score"),
@@ -173,7 +205,8 @@ async def analyse_eml(file: Annotated[UploadFile, File()],
                       use_llm: bool = True,
                       network_checks: bool = False,
                       deep_scan: bool = False,
-                      role: str = analyst) -> dict:
+                      role: str = analyst,
+                      org_id: str = org_dep) -> dict:
     """Analyse an uploaded .eml file. Attachments are fingerprinted
     (metadata only), never saved or executed."""
     raw = await file.read()
@@ -186,7 +219,9 @@ async def analyse_eml(file: Annotated[UploadFile, File()],
     if hasattr(request, "deep_scan"):
         request.deep_scan = deep_scan
     report = Orchestrator().analyse(request)
-    result = _save_case(report.to_dict(), request, "eml")
+    result = _save_case(report.to_dict(), request, "eml", org_id)
+    observability.METRICS.record_analysis(
+        str(result.get("verdict")), result.get("engine_status"))
     security.audit("analyse_eml", role, {
         "case_id": result.get("case_id"), "verdict": result.get("verdict"),
         "score": result.get("score"), "sender": request.sender})
@@ -195,8 +230,10 @@ async def analyse_eml(file: Annotated[UploadFile, File()],
 
 @app.get("/v1/cases")
 def list_cases(limit: int = Query(50, ge=1, le=500),
-               verdict: str | None = None, _role: str = viewer) -> dict:
-    return {"cases": get_store().list_cases(limit=limit, verdict=verdict)}
+               verdict: str | None = None, _role: str = viewer,
+               org_id: str = org_dep) -> dict:
+    return {"cases": get_store().list_cases(
+        limit=limit, verdict=verdict, org_id=org_id)}
 
 
 @app.get("/v1/graph")
@@ -214,26 +251,29 @@ def campaigns(window_days: int = Query(30, ge=1, le=365),
 
 
 @app.get("/v1/stats")
-def case_stats(_role: str = viewer) -> dict:
-    return get_store().stats()
+def case_stats(_role: str = viewer, org_id: str = org_dep) -> dict:
+    return get_store().stats(org_id=org_id)
 
 
 @app.get("/v1/cases/{case_id}")
-def get_case(case_id: int, _role: str = viewer) -> dict:
-    return _get_case_or_404(case_id)
+def get_case(case_id: int, _role: str = viewer,
+             org_id: str = org_dep) -> dict:
+    return _get_case_or_404(case_id, org_id)
 
 
 @app.delete("/v1/cases/{case_id}")
-def delete_case(case_id: int, role: str = admin) -> dict:
-    if not get_store().delete_case(case_id):
+def delete_case(case_id: int, role: str = admin,
+                org_id: str = org_dep) -> dict:
+    if not get_store().delete_case(case_id, org_id=org_id):
         raise HTTPException(status_code=404, detail="case not found")
     security.audit("case_delete", role, {"case_id": case_id})
     return {"deleted": case_id}
 
 
 @app.get("/v1/cases/{case_id}/report.html")
-def case_report_html(case_id: int, lang: str = "en", _role: str = viewer) -> HTMLResponse:
-    case = _get_case_or_404(case_id)
+def case_report_html(case_id: int, lang: str = "en", _role: str = viewer,
+                   org_id: str = org_dep) -> HTMLResponse:
+    case = _get_case_or_404(case_id, org_id)
     return HTMLResponse(
         render_html_report(case["report"], case=case,
                            lang="ar" if lang == "ar" else "en"),
@@ -243,8 +283,9 @@ def case_report_html(case_id: int, lang: str = "en", _role: str = viewer) -> HTM
 
 
 @app.get("/v1/cases/{case_id}/stix.json")
-def case_stix(case_id: int, _role: str = viewer) -> JSONResponse:
-    case = _get_case_or_404(case_id)
+def case_stix(case_id: int, _role: str = viewer,
+             org_id: str = org_dep) -> JSONResponse:
+    case = _get_case_or_404(case_id, org_id)
     return JSONResponse(
         stix_bundle(case["report"], case=case),
         headers={"Content-Disposition":
@@ -253,8 +294,9 @@ def case_stix(case_id: int, _role: str = viewer) -> JSONResponse:
 
 
 @app.get("/v1/cases/{case_id}/evidence.csv")
-def case_evidence_csv(case_id: int, _role: str = viewer) -> Response:
-    case = _get_case_or_404(case_id)
+def case_evidence_csv(case_id: int, _role: str = viewer,
+             org_id: str = org_dep) -> Response:
+    case = _get_case_or_404(case_id, org_id)
     return Response(
         evidence_csv(case["report"]),
         media_type="text/csv",
@@ -268,8 +310,7 @@ _feedback_stores: dict[str, FeedbackStore] = {}
 
 
 def get_feedback_store() -> FeedbackStore:
-    import os
-
+    
     path = os.environ.get("PHISHGUARD_CASE_DB", "./phishguard_cases.db")
     if path not in _feedback_stores:
         _feedback_stores[path] = FeedbackStore(path)
@@ -300,8 +341,8 @@ class FeedbackIn(BaseModel):
 
 @app.post("/v1/cases/{case_id}/feedback")
 def case_feedback(case_id: int, payload: FeedbackIn,
-                  role: str = analyst) -> dict:
-    _get_case_or_404(case_id)
+                  role: str = analyst, org_id: str = org_dep) -> dict:
+    _get_case_or_404(case_id, org_id)
     try:
         record = get_feedback_store().add(case_id, payload.label, payload.note)
     except ValueError as exc:
@@ -314,3 +355,188 @@ def case_feedback(case_id: int, payload: FeedbackIn,
 @app.get("/v1/evaluation/feedback")
 def feedback_evaluation(_role: str = viewer) -> dict:
     return get_feedback_store().summary()
+
+
+# -- v5: SOC incidents, observability, backup --------------------------- #
+_incident_stores: dict[str, IncidentStore] = {}
+
+
+def get_incident_store() -> IncidentStore:
+    import os
+
+    path = os.environ.get("PHISHGUARD_CASE_DB", "./phishguard_cases.db")
+    if path not in _incident_stores:
+        _incident_stores[path] = IncidentStore(path)
+    return _incident_stores[path]
+
+
+class IncidentIn(BaseModel):
+    title: str
+    description: str = ""
+    severity: str = "medium"
+    assignee: str | None = None
+    case_ids: list[int] = Field(default_factory=list)
+
+
+class IncidentUpdateIn(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    severity: str | None = None
+    assignee: str | None = None
+    case_ids: list[int] | None = None
+
+
+class TransitionIn(BaseModel):
+    status: str
+    note: str = ""
+
+
+class TimelineIn(BaseModel):
+    event_type: str = "note"
+    detail: str
+
+
+def _incident_or_404(incident_id: int, org_id: str) -> dict:
+    incident = get_incident_store().get(incident_id, org_id=org_id)
+    if incident is None:  # cross-tenant reads look like absence
+        raise HTTPException(status_code=404, detail="incident not found")
+    return incident
+
+
+@app.post("/v1/incidents", status_code=201)
+def create_incident(payload: IncidentIn, role: str = analyst,
+                    org_id: str = org_dep) -> dict:
+    try:
+        incident = get_incident_store().create(
+            payload.title, payload.description, payload.severity,
+            payload.assignee, payload.case_ids, org_id=org_id, actor=role)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    security.audit("incident_create", role,
+                   {"incident_id": incident["id"], "org_id": org_id})
+    return incident
+
+
+@app.get("/v1/incidents")
+def list_incidents(status: str | None = None, severity: str | None = None,
+                   assignee: str | None = None, q: str | None = None,
+                   limit: int = Query(100, ge=1, le=500),
+                   _role: str = viewer, org_id: str = org_dep) -> dict:
+    return {"incidents": get_incident_store().list(
+        org_id=org_id, status=status, severity=severity,
+        assignee=assignee, query=q, limit=limit)}
+
+
+@app.get("/v1/incidents/stats")
+def incident_stats(_role: str = viewer, org_id: str = org_dep) -> dict:
+    return get_incident_store().stats(org_id=org_id)
+
+
+@app.get("/v1/incidents/{incident_id}")
+def get_incident(incident_id: int, _role: str = viewer,
+                 org_id: str = org_dep) -> dict:
+    return _incident_or_404(incident_id, org_id)
+
+
+@app.patch("/v1/incidents/{incident_id}")
+def update_incident(incident_id: int, payload: IncidentUpdateIn,
+                    role: str = analyst, org_id: str = org_dep) -> dict:
+    fields = {k: v for k, v in payload.model_dump().items() if v is not None}
+    try:
+        incident = get_incident_store().update(
+            incident_id, org_id=org_id, actor=role, **fields)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if incident is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    security.audit("incident_update", role,
+                   {"incident_id": incident_id, "org_id": org_id})
+    return incident
+
+
+@app.post("/v1/incidents/{incident_id}/transition")
+def transition_incident(incident_id: int, payload: TransitionIn,
+                        role: str = analyst,
+                        org_id: str = org_dep) -> dict:
+    try:
+        incident = get_incident_store().transition(
+            incident_id, payload.status, org_id=org_id, actor=role,
+            note=payload.note)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if incident is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    security.audit("incident_transition", role,
+                   {"incident_id": incident_id, "status": payload.status,
+                    "org_id": org_id})
+    return incident
+
+
+@app.post("/v1/incidents/{incident_id}/escalate")
+def escalate_incident(incident_id: int, payload: TransitionIn | None = None,
+                      role: str = analyst, org_id: str = org_dep) -> dict:
+    incident = get_incident_store().escalate(
+        incident_id, org_id=org_id, actor=role,
+        note=payload.note if payload else "")
+    if incident is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    security.audit("incident_escalate", role,
+                   {"incident_id": incident_id, "org_id": org_id})
+    return incident
+
+
+@app.get("/v1/incidents/{incident_id}/timeline")
+def incident_timeline(incident_id: int, _role: str = viewer,
+                      org_id: str = org_dep) -> dict:
+    timeline = get_incident_store().timeline(incident_id, org_id=org_id)
+    if timeline is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    return {"incident_id": incident_id, "timeline": timeline}
+
+
+@app.post("/v1/incidents/{incident_id}/timeline", status_code=201)
+def add_incident_timeline(incident_id: int, payload: TimelineIn,
+                          role: str = analyst,
+                          org_id: str = org_dep) -> dict:
+    incident = get_incident_store().add_timeline(
+        incident_id, payload.event_type, payload.detail,
+        org_id=org_id, actor=role)
+    if incident is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    return incident
+
+
+@app.delete("/v1/incidents/{incident_id}")
+def delete_incident(incident_id: int, role: str = admin,
+                    org_id: str = org_dep) -> dict:
+    if not get_incident_store().delete(incident_id, org_id=org_id):
+        raise HTTPException(status_code=404, detail="incident not found")
+    security.audit("incident_delete", role,
+                   {"incident_id": incident_id, "org_id": org_id})
+    return {"deleted": incident_id}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics(_role: str = viewer) -> Response:
+    return Response(observability.METRICS.render_prometheus(),
+                    media_type="text/plain; version=0.0.4")
+
+
+@app.get("/health/deep")
+def health_deep(_role: str = viewer) -> dict:
+    return observability.deep_health()
+
+
+@app.post("/v1/backup", status_code=201)
+def create_backup(role: str = admin) -> dict:
+    try:
+        manifest = observability.create_backup()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    security.audit("backup_create", role, {"file": manifest["file"]})
+    return manifest
+
+
+@app.get("/v1/backup")
+def list_backups(_role: str = admin) -> dict:
+    return {"backups": observability.list_backups()}

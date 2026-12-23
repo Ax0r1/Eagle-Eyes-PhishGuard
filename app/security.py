@@ -2,9 +2,10 @@
 
 Stdlib only. Auth is OPTIONAL for local use: when ``PHISHGUARD_API_KEYS``
 is unset the API is open (local-first default). When set, format is a
-comma list of ``key:role`` entries (role optional, defaults to analyst)::
+comma list of ``key:role[:org]`` entries (role optional, defaults to
+analyst; org binds the key to one tenant)::
 
-    PHISHGUARD_API_KEYS="s3cret-admin:admin,team-key:analyst,ro-key:viewer"
+    PHISHGUARD_API_KEYS="s3cret-admin:admin,team-key:analyst:acme,ro-key:viewer:acme"
 
 Roles: ``viewer`` (read), ``analyst`` (read + analyse + feedback),
 ``admin`` (everything incl. delete). Keys are compared in constant time
@@ -38,19 +39,28 @@ ROLES = ("viewer", "analyst", "admin")
 _ROLE_RANK = {role: rank for rank, role in enumerate(ROLES)}
 
 
-def parse_api_keys(raw: str | None = None) -> dict[str, str]:
-    """Parse ``key:role,...`` into {key: role}. Invalid roles -> analyst."""
+def parse_api_identities(
+        raw: str | None = None) -> dict[str, tuple[str, str | None]]:
+    """Parse ``key:role[:org],...`` into {key: (role, org|None)}."""
     raw = os.environ.get("PHISHGUARD_API_KEYS", "") if raw is None else raw
-    keys: dict[str, str] = {}
+    identities: dict[str, tuple[str, str | None]] = {}
     for entry in raw.split(","):
         entry = entry.strip()
         if not entry:
             continue
-        key, _, role = entry.partition(":")
-        key, role = key.strip(), role.strip().lower()
+        parts = [part.strip() for part in entry.split(":")]
+        key = parts[0]
+        role = parts[1].lower() if len(parts) > 1 else ""
+        org = parts[2] if len(parts) > 2 and parts[2] else None
         if key:
-            keys[key] = role if role in ROLES else "analyst"
-    return keys
+            identities[key] = (role if role in ROLES else "analyst", org)
+    return identities
+
+
+def parse_api_keys(raw: str | None = None) -> dict[str, str]:
+    """Parse ``key:role[:org],...`` into {key: role} (back-compat)."""
+    return {key: role for key, (role, _org)
+            in parse_api_identities(raw).items()}
 
 
 def auth_enabled() -> bool:
@@ -63,15 +73,27 @@ def authenticate(presented: str | None) -> str | None:
     When no keys are configured, returns "admin" (open local mode).
     Comparison is constant-time against every configured key.
     """
-    keys = parse_api_keys()
-    if not keys:
-        return "admin"
+    identity = authenticate_identity(presented)
+    return identity[0] if identity else None
+
+
+def authenticate_identity(
+        presented: str | None) -> tuple[str, str | None] | None:
+    """Return (role, org|None) for a presented key, or None.
+
+    Open local mode (no keys configured) returns ("admin", None);
+    org then comes from the X-Org-Id header. Comparison is
+    constant-time against every configured key.
+    """
+    identities = parse_api_identities()
+    if not identities:
+        return ("admin", None)
     if not presented:
         return None
-    matched: str | None = None
-    for key, role in keys.items():
+    matched: tuple[str, str | None] | None = None
+    for key, identity in identities.items():
         if hmac.compare_digest(presented, key):
-            matched = role
+            matched = identity
     return matched
 
 

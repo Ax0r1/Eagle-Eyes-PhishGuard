@@ -27,8 +27,10 @@ from .attachment_intel import attachment_intel_agent
 from .bec import bec_agent
 from .identity_intel import identity_agent
 from .voice_intel import voice_agent
+from .malware_scan import malware_agent
+from .visual_intel import visual_agent
 
-ALL_AGENTS = DETERMINISTIC_AGENTS + (bec_agent, attachment_intel_agent, identity_agent, voice_agent)
+ALL_AGENTS = DETERMINISTIC_AGENTS + (bec_agent, attachment_intel_agent, identity_agent, voice_agent, visual_agent, malware_agent)
 from .config import Settings
 from .providers import AnthropicAnalyst, OpenAIAnalyst, safe_analyse
 from .redaction import redact

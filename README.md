@@ -223,3 +223,24 @@ data, or real phishing payloads with victim data in issues or examples.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## SOC incidents, multi-tenancy, observability (v5)
+
+- **Incidents**: `POST/GET/PATCH/DELETE /v1/incidents`, validated status
+  workflow (`new -> triaged -> investigating -> contained -> resolved
+  -> closed`, reopening allowed), assignment, severity, escalation,
+  SLA due times per severity, case linking, search/filter, and an
+  append-only evidence timeline (`/v1/incidents/{id}/timeline`).
+- **Multi-tenancy**: cases and incidents carry `org_id`. Bind a key to a
+  tenant with `PHISHGUARD_API_KEYS="key:role:org"` or send `X-Org-Id`
+  with an unbound key / in open local mode. Cross-tenant reads return
+  404; a bound key cannot spoof another org (403). RBAC roles
+  viewer/analyst/admin and the hash-chained audit log apply as before.
+- **Observability**: `GET /metrics` (Prometheus text: request counts,
+  analyses by verdict, engine failures, latency histogram),
+  `GET /health/deep` (database integrity, configured integrations,
+  version, uptime), structured JSON logging with redaction.
+- **Backup/restore**: `POST /v1/backup` and `GET /v1/backup` (admin),
+  or `python scripts/backup.py create|list|restore`. Snapshots use the
+  SQLite online backup API with a SHA-256 manifest; restore verifies
+  checksum and integrity before replacing the database.

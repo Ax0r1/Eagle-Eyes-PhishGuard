@@ -93,6 +93,7 @@ class AnalysisRequest:
     url: str | None = None
     text: str | None = None
     image_text: str | None = None  # OCR text extracted from a screenshot
+    image_base64: str | None = None  # screenshot bytes, base64 (visual intel)
     phone_number: str | None = None  # caller/sender number to check
     qr_payload: str | None = None  # decoded QR-code payload (quishing)
     subject: str | None = None
@@ -114,7 +115,7 @@ class AnalysisRequest:
 
     def validate(self) -> None:
         if not any(
-            [self.url, self.text, self.image_text, self.phone_number,
+            [self.url, self.text, self.image_text, self.image_base64, self.phone_number,
              self.qr_payload, self.email_headers, self.attachments]
         ):
             raise ValueError(
