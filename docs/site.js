@@ -865,7 +865,9 @@ if (typeof document !== "undefined") {
       ocrProgress: "Reading text from screenshot (OCR)… ",
       ocrDone: "OCR complete — text extracted locally and analysed. Check it below and edit if needed.",
       ocrEmpty: "OCR finished but found no readable text. Type or paste the visible text below, then run analysis.",
-      ocrFailed: "OCR could not load or run (network blocked?). Nothing was uploaded — type or paste the visible text below, then run analysis.",
+      ocrFailed: "OCR could not load or run. Nothing was uploaded — type or paste the visible text below, then run analysis. Error: ",
+      ocrStage: "OCR stage: ",
+      ocrTimeout: "OCR timed out after 60 seconds (slow network or large image). Nothing was uploaded — try again or type the text below.",
       qrUpload: "Upload QR code image",
       qrUploadSub: "Tap to choose an image, or drag & drop it here — decoded locally, never uploaded",
       phoneHint: "Checks official UAE helplines, premium-rate patterns and lookalike numbers.",
@@ -957,7 +959,9 @@ if (typeof document !== "undefined") {
       ocrProgress: "جارٍ قراءة النص من لقطة الشاشة (OCR)… ",
       ocrDone: "اكتمل OCR — استُخرج النص محلياً وحُلّل. راجعه أدناه وعدّله عند الحاجة.",
       ocrEmpty: "انتهى OCR دون العثور على نص مقروء. اكتب أو الصق النص الظاهر أدناه ثم شغّل التحليل.",
-      ocrFailed: "تعذّر تحميل OCR أو تشغيله (ربما الشبكة محجوبة). لم يُرفع شيء — اكتب أو الصق النص الظاهر أدناه ثم شغّل التحليل.",
+      ocrFailed: "تعذّر تحميل OCR أو تشغيله. لم يُرفع شيء — اكتب أو الصق النص الظاهر أدناه ثم شغّل التحليل. الخطأ: ",
+      ocrStage: "مرحلة OCR: ",
+      ocrTimeout: "انتهت مهلة OCR بعد ٦٠ ثانية (شبكة بطيئة أو صورة كبيرة). لم يُرفع شيء — حاول مجدداً أو اكتب النص أدناه.",
       qrUpload: "ارفع صورة رمز QR",
       qrUploadSub: "اضغط لاختيار صورة، أو اسحبها وأفلتها هنا — يُفك محلياً ولا يُرفع أبداً",
       phoneHint: "يفحص خطوط المساعدة الرسمية في الإمارات وأنماط الأرقام المميزة والأرقام المشابهة.",
@@ -1336,19 +1340,58 @@ if (typeof document !== "undefined") {
     bar.style.width = Math.max(0, Math.min(100, Math.round(pct))) + "%";
   }
 
+  const OCR_PATHS = {
+    workerPath:
+      "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+    corePath:
+      "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core-simd.wasm.js",
+    langPath: "https://tessdata.projectnaptha.com/4.0.0",
+  };
+
   async function runOcr(file, token) {
+    const stage = (msg) => {
+      if (token === shotToken) {
+        $("shotStatus").textContent = I18N[lang].ocrStage + msg;
+      }
+    };
+    stage("loading engine script");
     await loadOcrEngine();
-    const result = await Tesseract.recognize(file, "ara+eng", {
-      logger: (m) => {
-        if (token !== shotToken) return;
-        if (m && m.status === "recognizing text" &&
-            typeof m.progress === "number") {
-          setOcrProgress(m.progress * 100);
-          $("shotStatus").textContent = I18N[lang].ocrProgress +
-            Math.round(m.progress * 100) + "%";
-        }
-      } });
-    return ((result && result.data && result.data.text) || "").trim();
+    stage("creating worker (ara+eng)");
+    let worker = null;
+    const work = (async () => {
+      worker = await Tesseract.createWorker("ara+eng", 1, {
+        workerPath: OCR_PATHS.workerPath,
+        corePath: OCR_PATHS.corePath,
+        langPath: OCR_PATHS.langPath,
+        logger: (m) => {
+          if (token !== shotToken || !m) return;
+          if (m.status === "recognizing text" &&
+              typeof m.progress === "number") {
+            setOcrProgress(m.progress * 100);
+            $("shotStatus").textContent = I18N[lang].ocrProgress +
+              Math.round(m.progress * 100) + "%";
+          } else if (m.status) {
+            stage(m.status + (typeof m.progress === "number"
+              ? " " + Math.round(m.progress * 100) + "%" : ""));
+          }
+        },
+        errorHandler: (e) => stage("worker error: " +
+          ((e && e.message) || String(e))),
+      });
+      stage("recognizing");
+      const result = await worker.recognize(file);
+      return ((result && result.data && result.data.text) || "").trim();
+    })();
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("OCR_TIMEOUT")), 60000);
+    });
+    try {
+      return await Promise.race([work, timeout]);
+    } finally {
+      clearTimeout(timer);
+      if (worker) { try { await worker.terminate(); } catch (e) {} }
+    }
   }
 
   async function handleShotFile(file) {
@@ -1365,10 +1408,13 @@ if (typeof document !== "undefined") {
     /* OCR the visible text */
     $("shotStatus").textContent = I18N[lang].ocrLoading;
     setOcrProgress(0);
-    let ocrText = "", ocrError = false;
+    let ocrText = "", ocrError = "";
     try {
       ocrText = await runOcr(file, token);
-    } catch (e) { ocrError = true; }
+    } catch (e) {
+      ocrError = (e && e.message) || String(e);
+      if (window.console) console.error("OCR failed:", e);
+    }
     if (token !== shotToken) return;
     setOcrProgress(null);
     const parts = [];
@@ -1378,7 +1424,10 @@ if (typeof document !== "undefined") {
     }
     if (parts.length) $("shotText").value = parts.join("\n");
     if (ocrError) {
-      $("shotStatus").textContent = I18N[lang].ocrFailed +
+      $("shotStatus").textContent =
+        (ocrError === "OCR_TIMEOUT"
+          ? I18N[lang].ocrTimeout
+          : I18N[lang].ocrFailed + ocrError) +
         (shotQrPayload
           ? " " + I18N[lang].shotQrFound + shotQrPayload : "");
     } else if (ocrText) {
