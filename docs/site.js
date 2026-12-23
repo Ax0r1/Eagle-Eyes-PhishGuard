@@ -857,10 +857,15 @@ if (typeof document !== "undefined") {
       shotUpload: "Upload screenshot",
       shotUploadSub: "Tap to choose an image, or drag & drop it here",
       shotTextLabel: "TEXT VISIBLE IN SCREENSHOT",
-      shotTextPh: "Type or paste the text shown in the screenshot…",
-      shotHint: "Honest note: this browser edition does not run OCR. If the screenshot contains a QR code it is decoded automatically; otherwise type or paste the visible text and the analysis runs on it, including any link inside.",
+      shotTextPh: "OCR fills this automatically — or type or paste the text shown in the screenshot…",
+      shotHint: "OCR (Arabic + English) runs locally in your browser: the engine loads on first use, the image is never uploaded, and extracted text is analysed automatically, including any link inside. QR codes in the screenshot are decoded too.",
       shotQrFound: "QR code found inside screenshot and decoded locally: ",
-      shotNoQr: "Screenshot loaded. No QR code inside — type or paste the visible text below, then run analysis.",
+      shotNoQr: "Screenshot loaded. No QR code inside.",
+      ocrLoading: "Loading OCR engine (first use only)…",
+      ocrProgress: "Reading text from screenshot (OCR)… ",
+      ocrDone: "OCR complete — text extracted locally and analysed. Check it below and edit if needed.",
+      ocrEmpty: "OCR finished but found no readable text. Type or paste the visible text below, then run analysis.",
+      ocrFailed: "OCR could not load or run (network blocked?). Nothing was uploaded — type or paste the visible text below, then run analysis.",
       qrUpload: "Upload QR code image",
       qrUploadSub: "Tap to choose an image, or drag & drop it here — decoded locally, never uploaded",
       phoneHint: "Checks official UAE helplines, premium-rate patterns and lookalike numbers.",
@@ -944,10 +949,15 @@ if (typeof document !== "undefined") {
       shotUpload: "ارفع لقطة شاشة",
       shotUploadSub: "اضغط لاختيار صورة، أو اسحبها وأفلتها هنا",
       shotTextLabel: "النص الظاهر في لقطة الشاشة",
-      shotTextPh: "اكتب أو الصق النص الظاهر في لقطة الشاشة…",
-      shotHint: "ملاحظة صادقة: نسخة المتصفح هذه لا تشغّل OCR. إذا احتوت لقطة الشاشة على رمز QR يُفك تلقائياً؛ وإلا اكتب أو الصق النص الظاهر وسيعمل التحليل عليه بما فيه أي رابط داخله.",
+      shotTextPh: "يملأ OCR هذا تلقائياً — أو اكتب أو الصق النص الظاهر في لقطة الشاشة…",
+      shotHint: "يعمل OCR (العربية + الإنجليزية) محلياً في متصفحك: يُحمَّل المحرك عند أول استخدام، ولا تُرفع الصورة أبداً، ويُحلَّل النص المستخرج تلقائياً بما فيه أي رابط داخله. وتُفك رموز QR في لقطة الشاشة أيضاً.",
       shotQrFound: "وُجد رمز QR داخل لقطة الشاشة وفُك محلياً: ",
-      shotNoQr: "حُمّلت لقطة الشاشة. لا يوجد رمز QR داخلها — اكتب أو الصق النص الظاهر أدناه ثم شغّل التحليل.",
+      shotNoQr: "حُمّلت لقطة الشاشة. لا يوجد رمز QR داخلها.",
+      ocrLoading: "جارٍ تحميل محرك OCR (أول استخدام فقط)…",
+      ocrProgress: "جارٍ قراءة النص من لقطة الشاشة (OCR)… ",
+      ocrDone: "اكتمل OCR — استُخرج النص محلياً وحُلّل. راجعه أدناه وعدّله عند الحاجة.",
+      ocrEmpty: "انتهى OCR دون العثور على نص مقروء. اكتب أو الصق النص الظاهر أدناه ثم شغّل التحليل.",
+      ocrFailed: "تعذّر تحميل OCR أو تشغيله (ربما الشبكة محجوبة). لم يُرفع شيء — اكتب أو الصق النص الظاهر أدناه ثم شغّل التحليل.",
       qrUpload: "ارفع صورة رمز QR",
       qrUploadSub: "اضغط لاختيار صورة، أو اسحبها وأفلتها هنا — يُفك محلياً ولا يُرفع أبداً",
       phoneHint: "يفحص خطوط المساعدة الرسمية في الإمارات وأنماط الأرقام المميزة والأرقام المشابهة.",
@@ -1292,24 +1302,95 @@ if (typeof document !== "undefined") {
     }
   }
 
+  /* ---- Browser OCR (Tesseract.js, lazy-loaded on first use) ----
+     Engine + ara/eng language data load from CDN once; the image
+     itself is processed locally and never uploaded. */
+  let ocrEnginePromise = null;
+  let shotToken = 0;
+
+  function loadOcrEngine() {
+    if (typeof Tesseract !== "undefined") return Promise.resolve();
+    if (!ocrEnginePromise) {
+      ocrEnginePromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src =
+          "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        script.async = true;
+        script.onload = () => (typeof Tesseract !== "undefined"
+          ? resolve() : reject(new Error("OCR engine unavailable")));
+        script.onerror = () => {
+          ocrEnginePromise = null; /* allow retry on next upload */
+          reject(new Error("OCR engine failed to load"));
+        };
+        document.head.appendChild(script);
+      });
+    }
+    return ocrEnginePromise;
+  }
+
+  function setOcrProgress(pct) {
+    const wrap = $("ocrProgress"), bar = $("ocrProgressBar");
+    if (!wrap || !bar) return;
+    if (pct === null) { wrap.hidden = true; bar.style.width = "0%"; return; }
+    wrap.hidden = false;
+    bar.style.width = Math.max(0, Math.min(100, Math.round(pct))) + "%";
+  }
+
+  async function runOcr(file, token) {
+    await loadOcrEngine();
+    const result = await Tesseract.recognize(file, "ara+eng", {
+      logger: (m) => {
+        if (token !== shotToken) return;
+        if (m && m.status === "recognizing text" &&
+            typeof m.progress === "number") {
+          setOcrProgress(m.progress * 100);
+          $("shotStatus").textContent = I18N[lang].ocrProgress +
+            Math.round(m.progress * 100) + "%";
+        }
+      } });
+    return ((result && result.data && result.data.text) || "").trim();
+  }
+
   async function handleShotFile(file) {
     if (!file) return;
+    const token = ++shotToken;
     showPreview("shotPreview", file);
     shotQrPayload = "";
+    /* QR inside the screenshot (fast, local) */
     try {
       const value = await decodeQrFromFile(file);
-      if (value) {
-        shotQrPayload = value;
-        if (!$("shotText").value.includes(value)) {
-          $("shotText").value =
-            ($("shotText").value + "\n" + value).trim();
-        }
-        $("shotStatus").textContent = I18N[lang].shotQrFound + value;
-        run();
-        return;
-      }
-    } catch (e) { /* fall through to manual text */ }
-    $("shotStatus").textContent = I18N[lang].shotNoQr;
+      if (value) shotQrPayload = value;
+    } catch (e) { /* QR decode is best-effort; OCR still runs */ }
+    if (token !== shotToken) return;
+    /* OCR the visible text */
+    $("shotStatus").textContent = I18N[lang].ocrLoading;
+    setOcrProgress(0);
+    let ocrText = "", ocrError = false;
+    try {
+      ocrText = await runOcr(file, token);
+    } catch (e) { ocrError = true; }
+    if (token !== shotToken) return;
+    setOcrProgress(null);
+    const parts = [];
+    if (ocrText) parts.push(ocrText);
+    if (shotQrPayload && !ocrText.includes(shotQrPayload)) {
+      parts.push(shotQrPayload);
+    }
+    if (parts.length) $("shotText").value = parts.join("\n");
+    if (ocrError) {
+      $("shotStatus").textContent = I18N[lang].ocrFailed +
+        (shotQrPayload
+          ? " " + I18N[lang].shotQrFound + shotQrPayload : "");
+    } else if (ocrText) {
+      $("shotStatus").textContent = I18N[lang].ocrDone +
+        (shotQrPayload
+          ? " " + I18N[lang].shotQrFound + shotQrPayload : "");
+    } else {
+      $("shotStatus").textContent = I18N[lang].ocrEmpty +
+        (shotQrPayload
+          ? " " + I18N[lang].shotQrFound + shotQrPayload : "");
+    }
+    if (parts.length) run();
   }
 
   function wireUploadZone(zoneId, inputId, handler) {

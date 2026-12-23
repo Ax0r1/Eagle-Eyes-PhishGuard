@@ -92,10 +92,11 @@
             <img class="upload-preview" id="shotPreview" alt="" hidden>
           </div>
           <span class="fld-hint mono" id="shotStatus"></span>
+          <div class="ocr-progress" id="ocrProgress" hidden><div class="ocr-progress-bar" id="ocrProgressBar"></div></div>
           <label class="fld"><span class="fld-label mono" data-i18n="shotTextLabel">TEXT VISIBLE IN SCREENSHOT</span>
-            <textarea id="shotText" rows="4" spellcheck="false" placeholder="Type or paste the text shown in the screenshot…"></textarea>
+            <textarea id="shotText" rows="4" spellcheck="false" placeholder="OCR fills this automatically — or type or paste the text shown in the screenshot…"></textarea>
           </label>
-          <p class="mode-hint" data-i18n="shotHint">Honest note: this browser edition does not run OCR. If the screenshot contains a QR code it is decoded automatically; otherwise type or paste the visible text and the analysis runs on it, including any link inside.</p>
+          <p class="mode-hint" data-i18n="shotHint">OCR (Arabic + English) runs locally in your browser: the engine loads on first use, the image is never uploaded, and extracted text is analysed automatically, including any link inside. QR codes in the screenshot are decoded too.</p>
         </div>
 
         <div class="field-group"><h3 class="field-group-title mono" data-i18n="tabQr">▦ QR Code</h3>
