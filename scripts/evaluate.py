@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Evaluate Eagle-Eyes-PhishGuard against the labelled case set.
 
 Runs every case in ``data/eval_cases.json`` through the Orchestrator in
