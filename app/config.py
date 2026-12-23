@@ -26,7 +26,7 @@ class Settings:
     anthropic: ProviderConfig
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         return cls(
             llm_mode=os.getenv("PHISHGUARD_LLM_MODE", "auto").strip().lower(),
             timeout_seconds=float(os.getenv("PHISHGUARD_LLM_TIMEOUT", "30")),

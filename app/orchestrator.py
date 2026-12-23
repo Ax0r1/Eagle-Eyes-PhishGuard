@@ -24,7 +24,12 @@ from .config import Settings
 from .providers import AnthropicAnalyst, OpenAIAnalyst, safe_analyse
 from .redaction import redact
 from .schemas import (
-    Action, AgentResult, AnalysisReport, AnalysisRequest, LLMOpinion, Verdict,
+    Action,
+    AgentResult,
+    AnalysisReport,
+    AnalysisRequest,
+    LLMOpinion,
+    Verdict,
 )
 
 

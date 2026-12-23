@@ -67,7 +67,7 @@ class AnalysisRequest:
     use_llm: bool = True
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "AnalysisRequest":
+    def from_dict(cls, data: dict[str, Any]) -> AnalysisRequest:
         allowed = {f for f in cls.__dataclass_fields__}  # type: ignore[attr-defined]
         return cls(**{k: v for k, v in data.items() if k in allowed})
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from typing import Callable
+from collections.abc import Callable
 
 from .config import ProviderConfig
 from .schemas import LLMOpinion, Verdict
@@ -141,7 +141,7 @@ def safe_analyse(analyst, evidence_summary: str,
     """One provider failing must never take the whole analysis down."""
     try:
         return analyst.analyse(evidence_summary, redacted_message)
-    except Exception as exc:  # network, auth, malformed JSON, ...
+    except Exception as exc:  # noqa: BLE001 - a provider must never crash analysis
         config = analyst.config
         return LLMOpinion(
             provider=config.name, model=config.model, verdict=Verdict.UNKNOWN,

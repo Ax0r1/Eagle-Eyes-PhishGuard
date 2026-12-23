@@ -2,7 +2,10 @@ import json
 import unittest
 
 from app.agents import (
-    attachment_agent, content_brand_agent, email_auth_agent, url_domain_agent,
+    attachment_agent,
+    content_brand_agent,
+    email_auth_agent,
+    url_domain_agent,
 )
 from app.config import ProviderConfig, Settings
 from app.orchestrator import Orchestrator
