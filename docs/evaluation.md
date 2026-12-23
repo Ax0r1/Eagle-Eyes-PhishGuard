@@ -140,3 +140,64 @@ python scripts/evaluate.py
 
 The harness prints every failure with its evidence codes, so a scoring
 change can be judged case by case instead of by a single percentage.
+
+## Independent unseen set (v6)
+
+`data/eval_unseen.json` is a second, independent measurement: 48
+cases (20 phishing / 10 suspicious / 18 benign, Arabic and English)
+written after the v5 engine was frozen, from lure intent —
+paraphrases that avoid the known formulations, obfuscations
+(letter-spacing, defanged bracketed domains, punycode), BEC and
+task-scam rewordings, and hard negatives (legitimate OTP delivery,
+police awareness, official-channel notices). **It was not used to
+calibrate weights or phrase lists, and must not be**: tuning against
+it would destroy its independence. Improve the engine from other
+evidence, then write a new unseen set.
+
+Run it with:
+
+```bash
+python scripts/evaluate_unseen.py
+```
+
+Measured 2026-12-23, deterministic mode, engine as frozen at v5
+(plus one crash fix, below):
+
+| Metric | Curated 132 (calibrated against) | Unseen 48 (independent) |
+| --- | --- | --- |
+| Exact-label accuracy | 100.0% (132/132) | **50.0% (24/48)** |
+| Precision (flagged vs benign) | 1.000 | **1.000** (0 false positives) |
+| Recall (flagged vs benign) | 1.000 | **0.300** (9/30) |
+| F1 | 1.000 | **0.462** |
+
+Confusion on the unseen set: phishing 5 phishing / 3 suspicious /
+12 benign; suspicious 0 / 1 / 9; benign 0 / 0 / 18.
+
+Reading this honestly: precision held — no legitimate notice was
+flagged, including all 18 hard negatives — but recall collapsed on
+paraphrased message-only lures, exactly the weakness flagged above.
+Deterministic phrase matching does not generalise to novel wording;
+that is what the dual-LLM analysts, domain intelligence and threat
+feeds are for, and none of those are exercised in this offline run.
+Neither number is a real-world accuracy claim: the curated set is
+calibrated-against, and the unseen set is small and developer-written.
+Together they bound the deterministic engine's behaviour: strong on
+known formulations and URL structure, weak on novel paraphrase.
+
+The unseen set also found a real bug on its first run: a defanged
+bracketed URL (`https://host[.]example[.]top/`) crashed indicator
+extraction with `ValueError: Invalid IPv6 URL`. That crash is fixed
+(malformed URL text is skipped, never fatal); no scoring was changed
+in response to this set.
+
+### Campaign-separated testing
+
+Every unseen case carries a `campaign` tag naming its lure family.
+Near-duplicate lures from one campaign must never sit on both sides
+of a train/test split, or measured accuracy is inflated by leakage.
+`campaign_separated_split()` (app/graph_v6.py) assigns whole campaign
+groups to one partition by deterministic hash; the harness prints
+per-campaign accuracy and demonstrates a split with zero campaign
+overlap (33 train cases / 33 campaigns, 15 test cases / 13 campaigns,
+overlap: none). The same grouping is what campaign correlation in
+the threat graph produces from live cases.

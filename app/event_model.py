@@ -161,7 +161,10 @@ def extract_indicators(req: AnalysisRequest) -> Indicators:
         urls = _dedupe(urls + [req.qr_payload.strip()])
     domains, ips = [], []
     for url in urls:
-        host = (urlparse(url).hostname or "").lower()
+        try:
+            host = (urlparse(url).hostname or "").lower()
+        except ValueError:
+            continue  # defanged/malformed URL text must never crash analysis
         if not host:
             continue
         try:

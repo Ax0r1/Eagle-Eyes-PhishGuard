@@ -16,6 +16,7 @@ Defensive by construction:
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import re
@@ -48,6 +49,9 @@ class DomainFindings:
     tls_expired: bool | None = None
     tls_self_signed: bool | None = None
     tls_cert_age_days: int | None = None
+    tls_fingerprint_sha256: str | None = None
+    tls_san: list[str] = field(default_factory=list)
+    nameservers: list[str] = field(default_factory=list)
     registered_on: str | None = None
     domain_age_days: int | None = None
     registrar: str | None = None
@@ -123,15 +127,15 @@ def _inspect_tls(host: str, ips: list[str], findings: DomainFindings,
     target = public[0]
     family = socket.AF_INET6 if ":" in target else socket.AF_INET
 
-    def handshake(context: ssl.SSLContext) -> dict:
+    def handshake(context: ssl.SSLContext) -> tuple[dict, bytes]:
         with socket.socket(family, socket.SOCK_STREAM) as sock:
             sock.settimeout(timeout)
             sock.connect((target, 443))
             with context.wrap_socket(sock, server_hostname=host) as tls:
-                return tls.getpeercert() or {}
+                return tls.getpeercert() or {}, tls.getpeercert(binary_form=True) or b""
 
     try:
-        cert = handshake(ssl.create_default_context())
+        cert, der = handshake(ssl.create_default_context())
     except ssl.SSLCertVerificationError as exc:
         # Expired / self-signed / wrong-host certificates land here. Confirm
         # TLS exists with an unverified handshake, but never trust it.
@@ -157,6 +161,10 @@ def _inspect_tls(host: str, ips: list[str], findings: DomainFindings,
     findings.tls_expired = False
     findings.tls_self_signed = False
     findings.tls_issuer = _issuer_name(cert)
+    if der:
+        findings.tls_fingerprint_sha256 = hashlib.sha256(der).hexdigest()
+    findings.tls_san = [str(v).lower() for kind, v
+                        in cert.get("subjectAltName", ()) if kind == "DNS"]
     findings.tls_not_before = cert.get("notBefore")
     findings.tls_not_after = cert.get("notAfter")
     issued = _parse_cert_time(findings.tls_not_before or "")
@@ -180,6 +188,10 @@ def _parse_rdap(payload: dict, findings: DomainFindings, now: datetime) -> None:
                 if registered.tzinfo is None:
                     registered = registered.replace(tzinfo=UTC)
                 findings.domain_age_days = max(0, (now - registered).days)
+    findings.nameservers = sorted({
+        str(ns.get("ldhName", "")).lower().strip(".")
+        for ns in payload.get("nameservers", []) or []
+        if isinstance(ns, dict) and ns.get("ldhName")})
     for entity in payload.get("entities", []) or []:
         if "registrar" not in (entity.get("roles") or []):
             continue

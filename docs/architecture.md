@@ -43,9 +43,10 @@ input ──► ingestion/redaction ──► URL/domain ─┐
   report (`llm_opinions[].error`) and the next provider answers.
 - A provider failure never fails the whole analysis.
 
-## Future safe-fetch adapter (not in the MVP core)
+## Deep-scan safe-fetch adapter (implemented, opt-in)
 
-If live URL inspection is added, it must be opt-in and isolated:
+Live URL inspection is implemented in `app/deep_scan.py` as an opt-in,
+isolated sandbox. Its guarantees:
 
 - Resolve DNS first; refuse private, loopback, link-local and reserved IPs.
 - Re-validate the destination on **every** redirect (DNS-rebinding defence).

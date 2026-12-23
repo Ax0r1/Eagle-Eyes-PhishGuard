@@ -76,6 +76,22 @@ const I18N = {
     providersOff: "AI: deterministic mode (no provider configured)",
     providersOn: "AI providers configured",
     model: "model",
+    incidentsHeading: "SOC incidents",
+    incidentTitle: "Incident title",
+    incidentSeverity: "Severity",
+    incidentAssignee: "Assignee",
+    incidentDescription: "Description",
+    incidentCreate: "Create incident",
+    incidentsEmpty: "No incidents yet.",
+    incidentStatus: "Status",
+    incidentTransition: "Apply transition",
+    incidentAssign: "Assign",
+    incidentEscalate: "Escalate",
+    incidentTimeline: "Evidence timeline",
+    incidentNote: "Add evidence / note",
+    incidentAddNote: "Add to timeline",
+    incidentSla: "SLA due",
+    incidentFailed: "Incident request failed",
   },
   ar: {
     skip: "تخطَّ إلى أداة التحليل",
@@ -149,6 +165,22 @@ const I18N = {
     providersOff: "الذكاء الاصطناعي: الوضع الحتمي (لا يوجد مزوّد مُعدّ)",
     providersOn: "مزوّدو الذكاء الاصطناعي مُعدّون",
     model: "النموذج",
+    incidentsHeading: "حوادث مركز العمليات الأمنية",
+    incidentTitle: "عنوان الحادثة",
+    incidentSeverity: "الخطورة",
+    incidentAssignee: "المسؤول",
+    incidentDescription: "الوصف",
+    incidentCreate: "إنشاء حادثة",
+    incidentsEmpty: "لا توجد حوادث بعد.",
+    incidentStatus: "الحالة",
+    incidentTransition: "تطبيق الانتقال",
+    incidentAssign: "تعيين",
+    incidentEscalate: "تصعيد",
+    incidentTimeline: "الخط الزمني للأدلة",
+    incidentNote: "إضافة دليل / ملاحظة",
+    incidentAddNote: "إضافة إلى الخط الزمني",
+    incidentSla: "موعد اتفاقية الخدمة",
+    incidentFailed: "فشل طلب الحادثة",
   },
 };
 
@@ -659,6 +691,114 @@ async function loadSoc() {
   } catch (_) { /* optional panel */ }
 }
 
+
+/* ---------------- SOC incidents ---------------- */
+let currentIncidentId = null;
+
+function incidentError(message) {
+  const node = $("incident-error");
+  if (!node) return;
+  node.hidden = !message;
+  node.textContent = message || "";
+}
+
+async function incidentApi(path, options) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...(options || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || t("incidentFailed"));
+  return data;
+}
+
+async function loadIncidents() {
+  const list = $("incidents-list");
+  if (!list) return;
+  try {
+    const data = await incidentApi("/v1/incidents?limit=50");
+    const incidents = data.incidents || [];
+    list.textContent = "";
+    $("incidents-empty").hidden = incidents.length > 0;
+    for (const incident of incidents) {
+      const li = el("li", "case-row");
+      li.append(el("span", "history-badge " +
+        (incident.severity === "critical" || incident.severity === "high"
+          ? "phishing" : incident.severity === "medium"
+            ? "suspicious" : "benign"), incident.severity));
+      const open = el("button", "btn btn-ghost",
+        "#" + incident.id + " " + incident.title + " · " + incident.status +
+        (incident.assignee ? " · " + incident.assignee : ""));
+      open.type = "button";
+      open.addEventListener("click", () => openIncident(incident.id));
+      li.append(open);
+      list.append(li);
+    }
+  } catch (_) { $("incidents-empty").hidden = false; }
+}
+
+async function openIncident(id) {
+  try {
+    const incident = await incidentApi("/v1/incidents/" + id);
+    currentIncidentId = id;
+    $("incident-detail").hidden = false;
+    $("incident-detail-title").textContent =
+      "#" + incident.id + " " + incident.title;
+    const meta = $("incident-detail-meta");
+    meta.textContent = "";
+    for (const [value, label] of [
+      [incident.status, t("incidentStatus")],
+      [incident.severity, t("incidentSeverity")],
+      [incident.assignee || "—", t("incidentAssignee")],
+      [incident.sla_due_at || "—", t("incidentSla")],
+    ]) {
+      const chip = el("span", "stat-chip");
+      chip.append(el("strong", null, value), document.createTextNode(label));
+      meta.append(chip);
+    }
+    $("incident-assign").value = incident.assignee || "";
+    const data = await incidentApi("/v1/incidents/" + id + "/timeline");
+    const timeline = $("incident-timeline");
+    timeline.textContent = "";
+    for (const event of data.timeline || []) {
+      const li = el("li", "case-row");
+      li.append(el("span", "history-label",
+        (event.ts || "") + " · " + (event.event_type || "") +
+        " · " + (event.actor || "") + " — " + (event.detail || "")));
+      timeline.append(li);
+    }
+    incidentError("");
+  } catch (err) { incidentError(err.message); }
+}
+
+async function onCreateIncident(event) {
+  event.preventDefault();
+  try {
+    const incident = await incidentApi("/v1/incidents", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("incident-title").value.trim(),
+        severity: $("incident-severity").value,
+        assignee: $("incident-assignee").value.trim() || null,
+        description: $("incident-description").value.trim(),
+      }),
+    });
+    $("incident-title").value = "";
+    $("incident-description").value = "";
+    await loadIncidents();
+    await openIncident(incident.id);
+  } catch (err) { incidentError(err.message); }
+}
+
+async function incidentAction(path, options) {
+  if (!currentIncidentId) return;
+  try {
+    await incidentApi("/v1/incidents/" + currentIncidentId + path, options);
+    await loadIncidents();
+    await openIncident(currentIncidentId);
+  } catch (err) { incidentError(err.message); }
+}
+
 /* ---------------- actions ---------------- */
 function downloadReport() {
   if (!currentReport) return;
@@ -695,6 +835,27 @@ document.addEventListener("DOMContentLoaded", () => {
   $("refresh-server-btn").addEventListener("click", loadServerHistory);
   const socBtn = $("refresh-soc-btn");
   if (socBtn) socBtn.addEventListener("click", loadSoc);
+  const incBtn = $("refresh-incidents-btn");
+  if (incBtn) incBtn.addEventListener("click", loadIncidents);
+  const incForm = $("incident-form");
+  if (incForm) incForm.addEventListener("submit", onCreateIncident);
+  $("incident-transition-btn").addEventListener("click", () =>
+    incidentAction("/transition", { method: "POST",
+      body: JSON.stringify({ status: $("incident-status").value }) }));
+  $("incident-assign-btn").addEventListener("click", () =>
+    incidentAction("", { method: "PATCH",
+      body: JSON.stringify({
+        assignee: $("incident-assign").value.trim() || null }) }));
+  $("incident-escalate-btn").addEventListener("click", () =>
+    incidentAction("/escalate", { method: "POST",
+      body: JSON.stringify({ status: "escalated", note: "" }) }));
+  $("incident-note-btn").addEventListener("click", () => {
+    const detail = $("incident-note").value.trim();
+    if (detail) incidentAction("/timeline", { method: "POST",
+      body: JSON.stringify({ event_type: "evidence", detail }) })
+      .then(() => { $("incident-note").value = ""; });
+  });
+  loadIncidents();
   loadServerHistory();
   loadSoc();
   $("print-btn").addEventListener("click", () => window.print());

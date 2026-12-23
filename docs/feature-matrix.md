@@ -20,12 +20,12 @@ implemented but needs operator credentials; it never fabricates results.
 | Threat graph / campaign correlation | Partial | Endpoints consumed by dashboard when present |
 | SOC dashboard (stats, cases, integrations) | Implemented | Bilingual Arabic RTL / English |
 | Browser extension, installable PWA web edition | Implemented | Offline heuristic fallback |
-| Multi-tenancy, SSO/MFA, RBAC beyond API keys | Not yet | Single-operator deployment model |
+| Multi-tenancy + RBAC (API keys) | Implemented (v5) | Org isolation; SSO/MFA not yet |
 | Telegram / WhatsApp official integrations | Not yet | Requires platform business accounts |
-| Voice-phishing transcription | Not yet | Transcript text can be analysed as a message |
-| MISP / OpenCTI / TAXII sync | Not yet | STIX 2.1 export exists; no live sync |
-| PostgreSQL / Redis / Kafka / Kubernetes | Not yet | SQLite + single process; scale path documented |
-| ClamAV / YARA attachment scanning | Not yet | Metadata-only attachment analysis today |
+| Voice-phishing transcript analysis | Implemented (v4) | Transcript text analysed; speech-to-text itself not bundled |
+| STIX 2.1 / TAXII client | Partial (v5) | Implemented; live sync needs operator server credentials |
+| PostgreSQL+pgvector / Redis jobs | Partial (v5/v6) | Migrations, repository, queue + worker implemented; live servers not exercised in dev env. Kafka/Kubernetes not yet |
+| ClamAV / YARA attachment scanning | Partial (v5/v6) | Adapters + compose service; engines active only when daemon/rules present |
 | Automated response (block/quarantine integrations) | Not yet | Recommended action only; human executes |
 
 ## v5.0 additions (2026-12-23)
@@ -44,3 +44,14 @@ implemented but needs operator credentials; it never fabricates results.
 | Multi-tenancy org isolation + RBAC | COMPLETE (graph/feedback scoping PARTIAL) | test_v5_soc.py |
 | Monitoring /metrics, deep health, backup/restore | COMPLETE | test_v5_soc.py |
 | Full suite | 163 passed, 1 skipped | pytest 2026-12-23 |
+
+## v6.0 infrastructure (2026-12-23)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Repository abstraction (SQLite + PostgreSQL/pgvector) | PARTIAL | app/repository.py; PG not live-tested in dev env |
+| Migration runner + checksums, migrations/002_v6.sql | PARTIAL | code + tests; applied only against live PG |
+| Redis job queue + independent worker + DLQ | PARTIAL | app/jobs.py, scripts/worker.py; fake-client tests, no live Redis in dev env |
+| In-process queue fallback | COMPLETE | tests/test_v6_infra.py |
+| docker-compose full architecture + healthchecks | PARTIAL | app/worker/postgres/redis/clamav defined; not run in dev env |
+| Deep Scan docs contradiction | COMPLETE | README/architecture/competition/feature-matrix aligned with app/deep_scan.py |

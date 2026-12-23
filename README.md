@@ -206,14 +206,15 @@ ruff check .
 
 ## Roadmap
 
-- SSRF-safe optional URL fetching (private-IP blocking, redirect/size/time
-  limits, no form submission) — see `docs/architecture.md`
-- QR-code decoding from images
-- Bundled OCR in the Docker image
-- Threat-intel feed adapters (URLhaus, PhishTank-style feeds)
-- Screenshot / visual brand-similarity agent
-- SIEM/ticketing exporters (STIX, CSV)
-- Larger redacted UAE lure corpus for evaluation
+Delivered since the first release (no longer roadmap items): SSRF-safe
+deep-scan page inspection (`app/deep_scan.py`, opt-in; private-IP
+blocking, redirect/size/time limits, no JS, no form submission),
+QR-code decoding, bundled Arabic+English OCR in the Docker image,
+threat-intel adapters, visual brand-similarity agent, and STIX/CSV/SIEM
+exporters. See `docs/feature-matrix.md` for honest per-item status.
+
+- Larger redacted UAE lure corpus for independent evaluation
+- Live TAXII/MISP sync against operator-provided servers
 
 ## Security
 

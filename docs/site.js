@@ -925,7 +925,7 @@ if (typeof document !== "undefined") {
       s4: "You get a verdict, a 0–100 score, the evidence behind it and a recommended action.",
       honest: "Honest note: this page runs heuristics locally in your browser — nothing is uploaded. The complete system lives in the GitHub repo and deploys inside your own network.",
       footNote: "Understand the scam before you click — not after you lose. · افهم الاحتيال قبل أن تضغط، لا بعد أن تخسر",
-      boot: ["Eagle-Eyes SOC console v5.0 — browser edition",
+      boot: ["Eagle-Eyes SOC console v1.0 — browser edition",
         "18 agents loaded · heuristics local · zero upload",
         "Awaiting target input…"],
       scanning: "scanning", done: "done", verdictLog: "VERDICT"
@@ -1019,7 +1019,7 @@ if (typeof document !== "undefined") {
       s4: "تحصل على حكم وتقييم من 0 إلى 100 والأدلة خلفه وإجراء موصى به.",
       honest: "ملاحظة صادقة: هذه الصفحة تشغّل قواعد الكشف محلياً في متصفحك — لا يُرفع شيء. المنظومة الكاملة في مستودع GitHub وتُنشَر داخل شبكتك.",
       footNote: "افهم الاحتيال قبل أن تضغط، لا بعد أن تخسر · Understand the scam before you click",
-      boot: ["وحدة عين الصقر SOC v5.0 — نسخة المتصفح",
+      boot: ["وحدة عين الصقر SOC v1.0 — نسخة المتصفح",
         "18 وكيلاً جاهزاً · الكشف محلي · صفر رفع",
         "بانتظار إدخال الهدف…"],
       scanning: "يفحص", done: "اكتمل", verdictLog: "الحكم"

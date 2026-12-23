@@ -11,8 +11,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import enterprise_auth
 from . import integrations as integrations_mod
 from . import observability, security
+from .visual_compare import VisualRegistry
 from .cases import CaseStore
 from .incidents import IncidentStore
 from .feedback import FeedbackStore
@@ -27,13 +29,36 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 # -- security: auth roles, rate limiting, headers, audit ----------------- #
 def require_role(minimum: str):
-    """Dependency factory. Open when PHISHGUARD_API_KEYS is unset."""
-    def _check(x_api_key: str | None = Header(default=None)) -> str:
-        role = security.authenticate(x_api_key)
-        if role is None:
-            raise HTTPException(status_code=401, detail="invalid or missing API key")
+    """Dependency factory. Open when no API keys and no OIDC are set.
+
+    A presented Bearer JWT (enterprise OIDC) takes precedence and is
+    fully validated; an invalid token is rejected, never downgraded
+    to the API-key path. Auth outcomes are audited (no token material).
+    """
+    def _check(x_api_key: str | None = Header(default=None),
+               authorization: str | None = Header(default=None)) -> str:
+        try:
+            identity = enterprise_auth.authenticate_bearer(authorization)
+        except enterprise_auth.AuthError as exc:
+            security.audit("auth_failure", None,
+                           {"method": "oidc", "reason": str(exc)})
+            raise HTTPException(status_code=401,
+                                detail=f"invalid bearer token: {exc}") from exc
+        if identity is not None:
+            role = identity["role"]
+            security.audit("auth_success", role,
+                           {"method": "oidc",
+                            "subject": identity["subject"],
+                            "org": identity["org"]})
+        else:
+            role = security.authenticate(x_api_key)
+            if role is None:
+                security.audit("auth_failure", None, {"method": "api_key"})
+                raise HTTPException(
+                    status_code=401, detail="invalid or missing API key")
         if not security.role_allows(role, minimum):
-            raise HTTPException(status_code=403, detail=f"requires {minimum} role")
+            raise HTTPException(status_code=403,
+                                detail=f"requires {minimum} role")
         return role
     return _check
 
@@ -44,13 +69,23 @@ admin = Depends(require_role("admin"))
 
 
 def resolve_org(x_api_key: str | None = Header(default=None),
-                x_org_id: str | None = Header(default=None)) -> str:
+                x_org_id: str | None = Header(default=None),
+                authorization: str | None = Header(default=None)) -> str:
     """Tenant for this request.
 
     A key bound to an org (``key:role:org``) pins the tenant; a
     conflicting X-Org-Id header is rejected. Unbound keys / open local
     mode take the header, defaulting to ``default``.
     """
+    try:
+        bearer = enterprise_auth.authenticate_bearer(authorization)
+    except enterprise_auth.AuthError:
+        bearer = None  # require_role rejects the request with 401
+    if bearer is not None and bearer.get("org"):
+        if x_org_id and x_org_id != bearer["org"]:
+            raise HTTPException(status_code=403,
+                                detail="token is bound to another org")
+        return str(bearer["org"])
     identity = security.authenticate_identity(x_api_key)
     bound = identity[1] if identity else None
     if bound:
@@ -67,7 +102,7 @@ app = FastAPI(
     title="Eagle-Eyes-PhishGuard",
     description="Defensive multi-agent anti-phishing analysis. "
                 "Bring your own OpenAI and/or Claude key.",
-    version="4.0.0",
+    version="1.0.0",
 )
 
 
@@ -540,3 +575,75 @@ def create_backup(role: str = admin) -> dict:
 @app.get("/v1/backup")
 def list_backups(_role: str = admin) -> dict:
     return {"backups": observability.list_backups()}
+
+
+# -- v6: enterprise auth status + visual brand registry ------------------ #
+@app.get("/v1/auth/status")
+def auth_status(_role: str = viewer) -> dict:
+    """OIDC/JWT configuration status. Never returns secret material."""
+    return enterprise_auth.auth_status()
+
+
+_visual_registries: dict[str, VisualRegistry] = {}
+
+
+def get_visual_registry() -> VisualRegistry:
+    path = os.environ.get("PHISHGUARD_VISUAL_DB",
+                          os.environ.get("PHISHGUARD_CASE_DB",
+                                         "./phishguard_cases.db"))
+    if path not in _visual_registries:
+        _visual_registries[path] = VisualRegistry(path)
+    return _visual_registries[path]
+
+
+class VisualReferenceIn(BaseModel):
+    brand: str
+    image_base64: str
+    label: str = ""
+    official_domains: list[str] | None = None
+
+
+class VisualCompareIn(BaseModel):
+    image_base64: str
+    ocr_text: str = ""
+    url: str = ""
+
+
+def _decode_image(raw: str) -> bytes:
+    import base64
+    import binascii
+
+    try:
+        return base64.b64decode(raw, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=422,
+                            detail="image_base64 is not valid base64") from exc
+
+
+@app.get("/v1/visual/references")
+def list_visual_references(_role: str = viewer) -> dict:
+    return {"references": get_visual_registry().list()}
+
+
+@app.post("/v1/visual/references", status_code=201)
+def register_visual_reference(payload: VisualReferenceIn,
+                              role: str = analyst) -> dict:
+    try:
+        reference = get_visual_registry().register(
+            payload.brand, _decode_image(payload.image_base64),
+            payload.label, payload.official_domains)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    security.audit("visual_reference_register", role,
+                   {"brand": payload.brand, "reference_id": reference["id"]})
+    return reference
+
+
+@app.post("/v1/visual/compare")
+def compare_visual(payload: VisualCompareIn, role: str = analyst) -> dict:
+    result = get_visual_registry().compare(
+        _decode_image(payload.image_base64), payload.ocr_text, payload.url)
+    security.audit("visual_compare", role,
+                   {"score": result.get("score"),
+                    "matches": len(result.get("matches", []))})
+    return result

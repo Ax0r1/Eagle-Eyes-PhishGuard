@@ -161,6 +161,80 @@
     <h3 data-i18n="feedbackHeading">Analyst feedback evaluation</h3>
     <div id="feedback-summary" class="stats-strip" role="status" aria-live="polite"></div>
   </section>
+  <section class="panel incidents-panel" aria-labelledby="incidents-heading">
+    <div class="results-head">
+      <h2 id="incidents-heading" data-i18n="incidentsHeading">SOC incidents</h2>
+      <button id="refresh-incidents-btn" type="button" class="btn btn-ghost" data-i18n="refresh">Refresh</button>
+    </div>
+    <form id="incident-form" novalidate>
+      <div class="grid-2">
+        <div class="field">
+          <label for="incident-title" data-i18n="incidentTitle">Incident title</label>
+          <input id="incident-title" type="text" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="incident-severity" data-i18n="incidentSeverity">Severity</label>
+          <select id="incident-severity">
+            <option value="low">low</option>
+            <option value="guarded">guarded</option>
+            <option value="medium" selected>medium</option>
+            <option value="high">high</option>
+            <option value="critical">critical</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="incident-assignee" data-i18n="incidentAssignee">Assignee</label>
+          <input id="incident-assignee" type="text" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="incident-description" data-i18n="incidentDescription">Description</label>
+          <input id="incident-description" type="text" autocomplete="off">
+        </div>
+      </div>
+      <p id="incident-error" class="error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button id="incident-create-btn" type="submit" class="btn btn-primary" data-i18n="incidentCreate">Create incident</button>
+      </div>
+    </form>
+    <ul id="incidents-list" class="history-list"></ul>
+    <p id="incidents-empty" class="empty" data-i18n="incidentsEmpty">No incidents yet.</p>
+    <div id="incident-detail" hidden>
+      <h3 id="incident-detail-title"></h3>
+      <div id="incident-detail-meta" class="stats-strip"></div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="incident-status" data-i18n="incidentStatus">Status</label>
+          <select id="incident-status">
+            <option value="triaged">triaged</option>
+            <option value="investigating">investigating</option>
+            <option value="contained">contained</option>
+            <option value="resolved">resolved</option>
+            <option value="closed">closed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="incident-assign" data-i18n="incidentAssignee">Assignee</label>
+          <input id="incident-assign" type="text" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button id="incident-transition-btn" type="button" class="btn btn-primary" data-i18n="incidentTransition">Apply transition</button>
+        <button id="incident-assign-btn" type="button" class="btn btn-ghost" data-i18n="incidentAssign">Assign</button>
+        <button id="incident-escalate-btn" type="button" class="btn btn-ghost" data-i18n="incidentEscalate">Escalate</button>
+      </div>
+      <h3 data-i18n="incidentTimeline">Evidence timeline</h3>
+      <ul id="incident-timeline" class="history-list"></ul>
+      <div class="field">
+        <label for="incident-note" data-i18n="incidentNote">Add evidence / note</label>
+        <input id="incident-note" type="text" autocomplete="off">
+      </div>
+      <div class="form-actions">
+        <button id="incident-note-btn" type="button" class="btn btn-ghost" data-i18n="incidentAddNote">Add to timeline</button>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer class="footer">

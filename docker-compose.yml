@@ -1,11 +1,151 @@
+# Eagle-Eyes PhishGuard v6 — actual architecture.
+#
+# Full stack:  docker compose up --build
+#   app       FastAPI API + SOC dashboard (only published port, loopback)
+#   worker    independent job worker (analyse / feed_ingest / report)
+#   postgres  PostgreSQL 16 + pgvector (migrations/ applied on first init)
+#   redis     job-queue transport
+#   clamav    attachment AV scanning daemon (INSTREAM on 3310, internal)
+#
+# Single-container local mode (no external services) still works:
+#   docker build -t phishguard . && docker run --rm -p 127.0.0.1:8000:8000 phishguard
+# In that mode storage is SQLite and the job queue is in-process; the
+# status endpoints report exactly that. Integrations are only "active"
+# after a real connection succeeds.
+
+x-app-env: &app-env
+  PHISHGUARD_DATABASE_URL: postgresql://phishguard:${POSTGRES_PASSWORD:-phishguard-dev-only}@postgres:5432/phishguard
+  REDIS_URL: redis://redis:6379/0
+  CLAMAV_HOST: clamav
+  CLAMAV_PORT: "3310"
+  PHISHGUARD_CASE_DB: /data/phishguard_cases.db
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+  restart: unless-stopped
+
 services:
-  phishguard:
+  app:
     build: .
+    <<: *hardening
+    user: phishguard
     ports:
       - "127.0.0.1:8000:8000"
+    environment: *app-env
     env_file:
-      - .env
+      - path: .env
+        required: false
+    volumes:
+      - app-data:/data
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      clamav: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+    networks: [internal]
+
+  worker:
+    build: .
+    <<: *hardening
+    user: phishguard
+    command: ["python", "scripts/worker.py"]
+    environment: *app-env
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - app-data:/data
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      clamav: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import os,redis;redis.Redis.from_url(os.environ['REDIS_URL']).ping()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+    networks: [internal]
+
+  postgres:
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
-    read_only: true
-    cap_drop:
-      - ALL
+    environment:
+      POSTGRES_DB: phishguard
+      POSTGRES_USER: phishguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-phishguard-dev-only}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      # Schema applied on first initialisation, in filename order.
+      - ./migrations/001_postgres.sql:/docker-entrypoint-initdb.d/001_postgres.sql:ro
+      - ./migrations/002_v6.sql:/docker-entrypoint-initdb.d/002_v6.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phishguard -d phishguard"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes",
+              "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 384M}
+    networks: [internal]
+
+  clamav:
+    image: clamav/clamav:latest
+    restart: unless-stopped
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL",
+             "echo PING | nc -w 3 127.0.0.1 3310 | grep -q PONG"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 2G}
+    networks: [internal]
+
+volumes:
+  app-data:
+  pg-data:
+  redis-data:
+  clamav-data:
+
+networks:
+  internal:
+    driver: bridge

@@ -178,8 +178,12 @@ threat-intel feed import, `.eml` ingestion, case history with
 HTML/STIX/CSV export, 11 Gulf scam-pattern families, 132-case
 evaluation.
 
-- **Near term:** QR-code (quishing) image decoding, bundled OCR in the
-  Docker image, visual brand-similarity agent.
+Delivered after v2.0: QR-code (quishing) decoding, bundled
+Arabic+English OCR in the Docker image, visual brand-similarity agent,
+threat graph/campaigns, SOC incidents, multi-tenancy, STIX/TAXII and
+SIEM/SOAR adapters, PostgreSQL/pgvector schema and Redis job queue
+(see `docs/feature-matrix.md` for PARTIAL items needing live servers).
+
 - **Longer term:** community reporting flow aligned with official UAE
   reporting channels, and a larger, continuously updated Arabic
   evaluation corpus from real (redacted) lures.
@@ -190,7 +194,7 @@ evaluation.
 متعددة الوكلاء لكشف التصيّد الاحتيالي، مصممة خصيصاً لبيئة دولة
 الإمارات: فهي ترصد انتحال البنوك المحلية وخدمات التوصيل والهوية
 الرقمية (UAE PASS)، وتفهم مؤشرات الاحتيال بالعربية والإنجليزية
-والفارسية، بما في ذلك إعلانات التوظيف الوهمية التي تجمع السير الذاتية
+بما في ذلك إعلانات التوظيف الوهمية التي تجمع السير الذاتية
 والوثائق عبر بريد شخصي.
 
 يحلّل النظام الرابط أو الرسالة أو لقطة الشاشة أو بيانات البريد
