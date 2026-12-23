@@ -1,6 +1,6 @@
 /* Eagle-Eyes PhishGuard service worker — offline analyser shell.
    Network-first so updates appear immediately; cache is offline fallback. */
-const CACHE = "phishguard-v5";
+const CACHE = "phishguard-v6";
 const SHELL = ["./", "./index.html", "./site.css", "./site.js",
   "./manifest.webmanifest", "./icon.svg"];
 
