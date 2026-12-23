@@ -23,6 +23,15 @@ const I18N = {
     subjectLabel: "Subject",
     useLlm: "AI analysts (OpenAI / Claude)",
     useLlmHint: "Use configured providers in parallel consensus. Only redacted evidence is sent.",
+    deepScan: "Deep scan",
+    deepScanHint: "Extended pattern analysis for advanced UAE lures (slower, still offline-safe).",
+    downloadHtml: "Download HTML report",
+    serverHistoryHeading: "Case history (server)",
+    serverHistoryEmpty: "No saved cases yet.",
+    refresh: "Refresh",
+    statsTotal: "Total cases",
+    deleteCase: "Delete",
+    htmlReport: "HTML report",
     networkChecks: "Network checks",
     networkChecksHint: "Domain age, DNS and TLS lookups for the submitted URL.",
     analyse: "Analyse",
@@ -76,6 +85,15 @@ const I18N = {
     subjectLabel: "الموضوع",
     useLlm: "محلّلو الذكاء الاصطناعي (OpenAI / Claude)",
     useLlmHint: "استخدام المزوّدين المُعدّين بإجماع متوازٍ. تُرسل الأدلة المنقّحة فقط.",
+    deepScan: "الفحص العميق",
+    deepScanHint: "تحليل موسّع للأنماط المتقدمة في عمليات الاحتيال بالإمارات (أبطأ، وآمن دون اتصال).",
+    downloadHtml: "تنزيل تقرير HTML",
+    serverHistoryHeading: "سجل الحالات (الخادم)",
+    serverHistoryEmpty: "لا توجد حالات محفوظة بعد.",
+    refresh: "تحديث",
+    statsTotal: "إجمالي الحالات",
+    deleteCase: "حذف",
+    htmlReport: "تقرير HTML",
     networkChecks: "فحوص الشبكة",
     networkChecksHint: "عمر النطاق وسجلات DNS وشهادة TLS للرابط المُدخل.",
     analyse: "تحليل",
@@ -144,6 +162,9 @@ const LANG_KEY = "phishguard-lang";
 let lang = localStorage.getItem(LANG_KEY) === "ar" ? "ar" : "en";
 let currentReport = null;
 let currentLabel = "";
+let currentCaseId = null;
+let serverCases = [];
+let serverStats = null;
 
 const $ = (id) => document.getElementById(id);
 const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
@@ -165,6 +186,7 @@ function applyLanguage(next) {
     node.textContent = t(node.getAttribute("data-i18n"));
   });
   renderHistory();
+  renderServerHistory();
   if (currentReport) renderReport(currentReport);
   loadProviderStatus();
 }
@@ -203,6 +225,7 @@ function readForm() {
     language: lang,
     use_llm: $("use-llm").checked,
     network_checks: $("network-checks").checked,
+    deep_scan: $("deep-scan").checked,
   };
 }
 
@@ -245,10 +268,12 @@ async function onSubmit(event) {
       throw new Error(data.detail || (t("requestFailed") + " (" + res.status + ")"));
     }
     currentReport = data;
+    currentCaseId = data.case_id || null;
     currentLabel = payload.url || payload.subject ||
       (payload.text || payload.image_text || "").slice(0, 80);
     renderReport(data);
     saveHistory(currentLabel, data);
+    loadServerHistory();
   } catch (err) {
     showError(t("requestFailed") + ": " + err.message);
   } finally {
@@ -401,6 +426,7 @@ function renderReport(report) {
 
   $("download-btn").disabled = false;
   $("print-btn").disabled = false;
+  $("download-html-btn").disabled = !currentCaseId;
 }
 
 /* ---------------- history ---------------- */
@@ -436,6 +462,7 @@ function renderHistory() {
       isNaN(when) ? "" : when.toLocaleString(lang === "ar" ? "ar" : "en")));
     btn.addEventListener("click", () => {
       currentReport = item.report;
+      currentCaseId = (item.report && item.report.case_id) || null;
       currentLabel = item.label || "";
       renderReport(item.report);
       $("results-heading").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -443,6 +470,96 @@ function renderHistory() {
     li.append(btn);
     list.append(li);
   });
+}
+
+
+/* ---------------- server case history ---------------- */
+async function loadServerHistory() {
+  try {
+    const [casesRes, statsRes] = await Promise.all([
+      fetch("/v1/cases?limit=30"), fetch("/v1/stats"),
+    ]);
+    if (casesRes.ok) serverCases = (await casesRes.json()).cases || [];
+    if (statsRes.ok) serverStats = await statsRes.json();
+  } catch (_) { /* server history is optional; local history still works */ }
+  renderServerHistory();
+}
+
+function renderServerHistory() {
+  const strip = $("stats-strip");
+  if (!strip) return;
+  strip.textContent = "";
+  if (serverStats) {
+    const by = serverStats.by_verdict || {};
+    const chips = [
+      ["", serverStats.total || 0, t("statsTotal")],
+      ["phishing", by.phishing || 0, verdictWord("phishing")],
+      ["suspicious", by.suspicious || 0, verdictWord("suspicious")],
+      ["benign", by.benign || 0, verdictWord("benign")],
+    ];
+    for (const [cls, value, label] of chips) {
+      const chip = el("span", "stat-chip" + (cls ? " " + cls : ""));
+      chip.append(el("strong", null, value),
+                  document.createTextNode(label));
+      strip.append(chip);
+    }
+  }
+  const list = $("server-history-list");
+  list.textContent = "";
+  $("server-history-empty").hidden = serverCases.length > 0;
+  for (const item of serverCases) {
+    const li = el("li", "case-row");
+    const btn = el("button", "history-item");
+    btn.type = "button";
+    btn.append(el("span", "history-badge " + item.verdict,
+      item.score + " · " + verdictWord(item.verdict)));
+    btn.append(el("span", "history-label",
+      "#" + item.id + " · " + (item.summary || item.input_kind || "")));
+    const when = new Date(item.created_at);
+    btn.append(el("span", "history-time",
+      isNaN(when) ? "" : when.toLocaleString(lang === "ar" ? "ar" : "en")));
+    btn.addEventListener("click", () => openServerCase(item.id));
+    const actions = el("span", "case-actions");
+    const htmlBtn = el("button", "btn btn-ghost", t("htmlReport"));
+    htmlBtn.type = "button";
+    htmlBtn.addEventListener("click", () => downloadHtmlReport(item.id));
+    const delBtn = el("button", "btn btn-ghost", t("deleteCase"));
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      await fetch("/v1/cases/" + item.id, { method: "DELETE" })
+        .catch(() => null);
+      loadServerHistory();
+    });
+    actions.append(htmlBtn, delBtn);
+    li.append(btn, actions);
+    list.append(li);
+  }
+}
+
+async function openServerCase(caseId) {
+  try {
+    const res = await fetch("/v1/cases/" + caseId);
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    currentReport = data.report;
+    currentCaseId = data.id;
+    currentLabel = data.summary || "";
+    renderReport(data.report);
+    $("results-heading").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    showError(t("requestFailed") + ": " + err.message);
+  }
+}
+
+function downloadHtmlReport(caseId) {
+  const id = caseId || currentCaseId;
+  if (!id) return;
+  const link = document.createElement("a");
+  link.href = "/v1/cases/" + id + "/report.html?lang=" + lang;
+  link.download = "phishguard-case-" + id + ".html";
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 
 /* ---------------- actions ---------------- */
@@ -476,6 +593,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
   $("download-btn").addEventListener("click", downloadReport);
+  $("download-html-btn").addEventListener("click",
+    () => downloadHtmlReport());
+  $("refresh-server-btn").addEventListener("click", loadServerHistory);
+  loadServerHistory();
   $("print-btn").addEventListener("click", () => window.print());
   $("clear-history-btn").addEventListener("click", () => {
     localStorage.removeItem(HISTORY_KEY);

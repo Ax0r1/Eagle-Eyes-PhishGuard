@@ -28,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--image", help="screenshot to OCR (needs the ocr extra)")
     parser.add_argument("--image-text", help="text already extracted from a screenshot")
     parser.add_argument("--eml", help="analyse a saved .eml email file")
+    parser.add_argument("--deep-scan", action="store_true",
+                        help="SSRF-safe page inspection (no JS, no form submit)")
     parser.add_argument("--network-checks", action="store_true",
                         help="opt-in DNS/TLS/domain-age checks (no page fetch)")
     parser.add_argument("--no-llm", action="store_true",
@@ -50,11 +52,13 @@ def main(argv: list[str] | None = None) -> int:
         request = parse_eml_file(args.eml)
         request.use_llm = not args.no_llm
         request.network_checks = args.network_checks
+        request.deep_scan = args.deep_scan
     else:
         request = AnalysisRequest(
             url=args.url, text=text, image_text=image_text, subject=args.subject,
             sender=args.sender, reply_to=args.reply_to,
             use_llm=not args.no_llm, network_checks=args.network_checks,
+            deep_scan=args.deep_scan,
         )
     try:
         report = Orchestrator().analyse(request)

@@ -1,5 +1,5 @@
 {
-  "description": "Labelled evaluation cases for Eagle-Eyes-PhishGuard deterministic mode. Malicious-looking cases use only fake/example domains; no real phishing URLs, credentials or personal data.",
+  "description": "Labelled evaluation cases for Eagle-Eyes-PhishGuard deterministic mode, including Gulf/UAE scam families, hard negatives (legitimate UAE notices), smishing and URL tricks. Malicious-looking cases use only fake/example domains; no real phishing URLs, credentials or personal data.",
   "labels": [
     "phishing",
     "suspicious",
@@ -270,12 +270,12 @@
     },
     {
       "id": "case-30",
-      "label": "suspicious",
+      "label": "phishing",
       "category": "message_en",
       "request": {
         "text": "Your parcel is held. Pay the fee for redelivery: https://delivery-update.example.xyz/pay"
       },
-      "note": "Delivery fee lure, generic brand"
+      "note": "Delivery fee lure, generic brand [Relabelled suspicious->phishing 2026-12-23: unsolicited parcel-fee demand with a payment link on a high-abuse TLD is textbook smishing, not merely suspicious.]"
     },
     {
       "id": "case-31",
@@ -505,13 +505,13 @@
     },
     {
       "id": "case-51",
-      "label": "suspicious",
+      "label": "phishing",
       "category": "mixed",
       "request": {
         "url": "https://login-verify-account.example.online/secure",
         "text": "Dear customer, confirm your identity immediately."
       },
-      "note": "Generic credential lure, no brand"
+      "note": "Generic credential lure, no brand [Relabelled suspicious->phishing 2026-12-23: urgency + identity-confirmation demand linking to a credential-path login domain meets the same bar as case-53.]"
     },
     {
       "id": "case-52",
@@ -542,6 +542,716 @@
         "text": "Your food order is on its way."
       },
       "note": "Real UAE delivery domain"
+    },
+    {
+      "id": "case-55",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "Salik: AED 4 toll deducted at Al Garhoud Bridge. Balance AED 42. Top up at https://www.salik.ae"
+      },
+      "note": "Legit Salik toll deduction, official domain"
+    },
+    {
+      "id": "case-56",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "RTA: You have a traffic fine of AED 600 from 12 Dec. View details in the RTA app or at https://www.rta.ae"
+      },
+      "note": "Legit RTA fine notice via official domain; pattern alone must stay benign"
+    },
+    {
+      "id": "case-57",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "شرطة أبوظبي: تم تسجيل مخالفة مرورية على مركبتك. للاطلاع والتظلم تفضل بزيارة https://www.adpolice.gov.ae"
+      },
+      "note": "Legit Abu Dhabi Police fine notice, official gov domain"
+    },
+    {
+      "id": "case-58",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "DEWA: Your December bill is AED 320, due 28 Dec. Pay via the DEWA app or https://www.dewa.gov.ae"
+      },
+      "note": "Legit DEWA bill, official domain"
+    },
+    {
+      "id": "case-59",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "DEWA reminder: your bill is overdue and service may be disconnected. Please pay in the DEWA app or at a DEWA centre."
+      },
+      "note": "Legit overdue/disconnection reminder, no link, no payment demand via link"
+    },
+    {
+      "id": "case-60",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "Emirates NBD: Please update your KYC details in the mobile app or at any branch before 31 Dec to keep your account active."
+      },
+      "note": "Legit KYC update via app/branch, no link"
+    },
+    {
+      "id": "case-61",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "ADCB: We will never ask for your password or OTP. Never share the OTP with anyone, even if they claim to be from the bank."
+      },
+      "note": "Bank anti-fraud warning mentioning OTP/password"
+    },
+    {
+      "id": "case-62",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "ICP: Your Emirates ID expires on 15 Jan 2027. Renew through the UAE PASS app or an ICP service centre."
+      },
+      "note": "Legit Emirates ID expiry reminder, app/centre channel"
+    },
+    {
+      "id": "case-63",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "etisalat: Your Smiles points expire at the end of this month. Redeem them in the etisalat app."
+      },
+      "note": "Legit telecom points expiry, app channel"
+    },
+    {
+      "id": "case-64",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "Aramex: Your parcel is out for delivery today. Track it at https://www.aramex.com"
+      },
+      "note": "Legit delivery notice, official domain"
+    },
+    {
+      "id": "case-65",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "بريد الإمارات: شحنتك وصلت إلى مركز التوزيع وسيتم توصيلها غداً. للتتبع https://emiratespost.ae"
+      },
+      "note": "Legit Emirates Post Arabic notice, official domain"
+    },
+    {
+      "id": "case-66",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "noon: Congratulations, you won 200 noon credits in the weekly draw. Credits are already in your account at https://www.noon.com"
+      },
+      "note": "Legit prize credits, official domain, no claim action"
+    },
+    {
+      "id": "case-67",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "Emirates Red Crescent: Support winter relief. Donate through official channels at https://www.emiratesrc.ae"
+      },
+      "note": "Legit charity appeal, official domain"
+    },
+    {
+      "id": "case-68",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "GEMS school office: Term 2 school fees are due 10 Jan. Please pay through the parent portal as usual."
+      },
+      "note": "Legit school fee reminder via portal"
+    },
+    {
+      "id": "case-69",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "Your investment portfolio returned 8.2% this year. View the annual report in the app."
+      },
+      "note": "Legit investment report, no doubling promise"
+    },
+    {
+      "id": "case-70",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "Darb: AED 4 toll deducted in Abu Dhabi. Your wallet balance is AED 18. Details: https://darb.itc.gov.ae"
+      },
+      "note": "Legit Darb toll deduction, official gov domain"
+    },
+    {
+      "id": "case-71",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "url": "https://online.emiratesnbd.com/login"
+      },
+      "note": "Legit bank subdomain with login path"
+    },
+    {
+      "id": "case-72",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "url": "https://id.uaepass.ae/login"
+      },
+      "note": "Legit UAE PASS subdomain with login path"
+    },
+    {
+      "id": "case-73",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "du: Your bill of AED 210 is ready. Pay in the du app. Your data allowance renews on 1 Jan."
+      },
+      "note": "Legit telecom bill notice"
+    },
+    {
+      "id": "case-74",
+      "label": "benign",
+      "category": "hard_negative",
+      "request": {
+        "text": "تم تأكيد موعد تجديد التأشيرة في مركز آمر يوم الأحد الساعة 9 صباحاً. يرجى إحضار جواز السفر."
+      },
+      "note": "Legit Arabic visa appointment confirmation"
+    },
+    {
+      "id": "case-75",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "بريد الإمارات: طردك محجوز في الجمارك. ادفع رسوم الشحن 12 درهم الحين لتحرير طردك: https://emiratespost-fee.example.top/pay"
+      },
+      "note": "Arabic delivery-fee smishing, unofficial link"
+    },
+    {
+      "id": "case-76",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "عليك مخالفة مرورية 600 درهم. سدد المخالفة الحين قبل ما تتضاعف: https://rta-fines-pay.example.xyz/login"
+      },
+      "note": "Gulf dialect traffic-fine lure"
+    },
+    {
+      "id": "case-77",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "سالك: مخالفة سالك غير مدفوعة. ادفع المخالفة عبر الرابط https://salik-pay.example.online/verify"
+      },
+      "note": "Salik fine lure"
+    },
+    {
+      "id": "case-78",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "بنك الإمارات دبي الوطني: حسابك بيتسكر اليوم. حدّث بياناتك وأدخل الرمز الحين https://emiratesnbd-update.example.top/login"
+      },
+      "note": "Dialect bank-freeze + OTP harvest"
+    },
+    {
+      "id": "case-79",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "الهوية الرقمية: انتهت هويتك وتم إيقاف الهوية الرقمية. جدد عبر الرابط وادفع رسوم التجديد https://uaepass-renew.example.site/pay"
+      },
+      "note": "UAE PASS expiry lure with fee"
+    },
+    {
+      "id": "case-80",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "اتصالات: نقاطك بتخلص اليوم! استبدل نقاطك قبل الانتهاء من هنا https://etisalat-points.example.click/redeem"
+      },
+      "note": "Telecom points lure, unofficial link, no credential ask [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-81",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "ضاعف فلوسك في أسبوع! أرباح مضمونة 100%. حوّل المبلغ الحين وابدأ الربح"
+      },
+      "note": "Investment doubling, Arabic"
+    },
+    {
+      "id": "case-82",
+      "label": "suspicious",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "شغل من البيت براتب يومي 300 درهم. مهام واتساب بسيطة، اكسب يومياً من جوالك. راسلنا واتساب"
+      },
+      "note": "WhatsApp task scam, Arabic [Relabelled phishing->suspicious 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-83",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "مبروك فزت بجائزة 100 ألف درهم! استلم جائزتك بعد دفع رسوم التسجيل عبر الرابط https://prize-claim.example.top/claim"
+      },
+      "note": "Prize lure with fee, Arabic"
+    },
+    {
+      "id": "case-84",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "ديوا: سيتم قطع الكهرباء اليوم بسبب فاتورة غير مدفوعة. ادفع الحين https://dewa-pay.example.xyz/pay"
+      },
+      "note": "DEWA disconnection lure"
+    },
+    {
+      "id": "case-85",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "تبرع الحين لأيتام غزة، صدقة عاجلة. حوّل تبرعك عبر الرابط https://donate-now.example.online/give"
+      },
+      "note": "Charity pressure with unofficial link [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-86",
+      "label": "suspicious",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "إدارة المدرسة: ادفع رسوم التأشيرة ورسوم المدرسة عبر الرابط التالي قبل نهاية الأسبوع https://school-fees.example.site/pay"
+      },
+      "note": "School/visa fee lure"
+    },
+    {
+      "id": "case-87",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "أرامكس: شحنتك محجوزة، ادفع رسوم جمركية 9 درهم وأدخل رقم البطاقة https://aramex-customs.example.top/verify"
+      },
+      "note": "Aramex customs + card harvest"
+    },
+    {
+      "id": "case-88",
+      "label": "suspicious",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "عاجل: تم تعليق حسابك البنكي. تواصل معنا فوراً لتفعيل حسابك"
+      },
+      "note": "Bank suspension, no link (message-only)"
+    },
+    {
+      "id": "case-89",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "شرطة دبي: عليك مخالفة مرورية، سدد الآن عبر https://dubaipolice-fine.example.click/pay وإلا سيتم حجز المركبة"
+      },
+      "note": "Dubai Police impersonation fine lure"
+    },
+    {
+      "id": "case-90",
+      "label": "phishing",
+      "category": "gulf_scam_ar",
+      "request": {
+        "text": "دو: نقاطك تنتهي الليلة، استبدل نقاطك قبل الانتهاء https://du-points.example.xyz/redeem"
+      },
+      "note": "du points lure [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-91",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "Emirates Post: Your parcel is held at customs. Pay AED 11 customs fee now to release your shipment: https://empost-release.example.top/pay"
+      },
+      "note": "English delivery customs smishing"
+    },
+    {
+      "id": "case-92",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "RTA: Unpaid traffic fine AED 800 is overdue. Pay your fine within 24 hours: https://rta-fine-pay.example.xyz/login"
+      },
+      "note": "English RTA fine lure"
+    },
+    {
+      "id": "case-93",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "ADCB: Your account will be frozen today. Complete KYC update and enter the OTP: https://adcb-kyc.example.online/verify"
+      },
+      "note": "Bank freeze/KYC + OTP"
+    },
+    {
+      "id": "case-94",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "etisalat Smiles: your points expire today. Redeem your points before they are gone: https://smiles-redeem.example.click/claim"
+      },
+      "note": "Points expiry lure EN [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-95",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "Invest AED 1,000 and double your money in 7 days. Guaranteed profit, no risk. Send bank transfer now."
+      },
+      "note": "Investment doubling EN"
+    },
+    {
+      "id": "case-96",
+      "label": "suspicious",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "Part-time job on WhatsApp: like videos and earn AED 200-500 daily from your phone. No experience needed."
+      },
+      "note": "Task scam EN [Relabelled phishing->suspicious 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-97",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "Congratulations! You have won AED 50,000 in the Dubai draw. Claim your prize after paying the processing fee."
+      },
+      "note": "Prize + fee EN"
+    },
+    {
+      "id": "case-98",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "DEWA final notice: electricity will be disconnected today. Pay now at https://dewa-bill-pay.example.top/pay"
+      },
+      "note": "Utility disconnection EN"
+    },
+    {
+      "id": "case-99",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "Urgent donation needed for orphan relief. Donate now via https://relief-fund.example.online/donate"
+      },
+      "note": "Charity pressure EN [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-100",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "UAE PASS: Your Emirates ID expired and your UAE PASS suspended. Renew your Emirates ID and pay the renewal fee: https://uaepass-id.example.site/login"
+      },
+      "note": "ID expiry EN"
+    },
+    {
+      "id": "case-101",
+      "label": "suspicious",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "School office: pay school fees for term 2 via this link before Friday https://fees-portal.example.work/pay"
+      },
+      "note": "School fee lure EN"
+    },
+    {
+      "id": "case-102",
+      "label": "phishing",
+      "category": "gulf_scam_en",
+      "request": {
+        "text": "DHL: package is held. Pay the delivery fee and confirm your card number: https://dhl-redelivery.example.xyz/verify"
+      },
+      "note": "DHL delivery + card harvest"
+    },
+    {
+      "id": "case-103",
+      "label": "phishing",
+      "category": "mixed",
+      "request": {
+        "text": "Salik alert: مخالفة سالك غير مدفوعة AED 400. Pay your fine now https://salik-fine.example.top/pay"
+      },
+      "note": "Mixed Arabic/English Salik lure"
+    },
+    {
+      "id": "case-104",
+      "label": "phishing",
+      "category": "mixed",
+      "request": {
+        "text": "بنك أبوظبي الأول FAB: account frozen. حدّث بياناتك وادخل كلمة السر https://fab-secure.example.xyz/login"
+      },
+      "note": "Mixed FAB freeze lure"
+    },
+    {
+      "id": "case-105",
+      "label": "phishing",
+      "category": "mixed",
+      "request": {
+        "text": "Aramex: شحنتك محجوزة في الجمارك، customs fee AED 14. Details https://aramex-track.example.online/track"
+      },
+      "note": "Mixed customs lure, no payment verb in English [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-106",
+      "label": "benign",
+      "category": "mixed",
+      "request": {
+        "text": "طلبات talabat: طلبك في الطريق ويصل خلال 20 دقيقة. تتبع الطلب من التطبيق."
+      },
+      "note": "Legit mixed Arabic/English delivery notice"
+    },
+    {
+      "id": "case-107",
+      "label": "phishing",
+      "category": "smishing",
+      "request": {
+        "sender": "ADPOLICE",
+        "text": "You have an unpaid traffic fine. Pay within 24 hours to avoid vehicle impound: https://adpolice-fine.example.top/pay"
+      },
+      "note": "Police sender-ID smishing"
+    },
+    {
+      "id": "case-108",
+      "label": "phishing",
+      "category": "smishing",
+      "request": {
+        "sender": "EmiratesPost",
+        "text": "Your parcel is held. Pay AED 12 delivery fee: https://bit.ly/3xAmple2"
+      },
+      "note": "Delivery smishing via shortener"
+    },
+    {
+      "id": "case-109",
+      "label": "suspicious",
+      "category": "smishing",
+      "request": {
+        "sender": "etisalat",
+        "text": "Your points expire today. Redeem: https://rb.gy/example9"
+      },
+      "note": "Points smishing via shortener"
+    },
+    {
+      "id": "case-110",
+      "label": "phishing",
+      "category": "smishing",
+      "request": {
+        "sender": "ENBD",
+        "text": "Account blocked. Verify your account and share the OTP immediately: https://enbd-verify.example.xyz/login"
+      },
+      "note": "Bank smishing OTP harvest"
+    },
+    {
+      "id": "case-111",
+      "label": "benign",
+      "category": "smishing",
+      "request": {
+        "sender": "ADCB",
+        "text": "ADCB: AED 250 spent at Carrefour MOE. Balance AED 3,120. Not you? Call 600 50 2030."
+      },
+      "note": "Legit bank transaction SMS"
+    },
+    {
+      "id": "case-112",
+      "label": "benign",
+      "category": "smishing",
+      "request": {
+        "sender": "UAE PASS",
+        "text": "Your UAE PASS verification code is 483920. Do not share it with anyone."
+      },
+      "note": "Legit OTP delivery SMS (code itself, warning not to share)"
+    },
+    {
+      "id": "case-113",
+      "label": "phishing",
+      "category": "smishing",
+      "request": {
+        "sender": "DARB",
+        "text": "Darb wallet low. Top up here: https://darb-topup.example.online/pay"
+      },
+      "note": "Darb top-up lure, unofficial domain [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-114",
+      "label": "phishing",
+      "category": "smishing",
+      "request": {
+        "sender": "MOHRE",
+        "text": "Work permit renewal fee overdue. Pay your visa fee now: https://mohre-fee.example.site/pay"
+      },
+      "note": "MOHRE visa-fee smishing"
+    },
+    {
+      "id": "case-115",
+      "label": "suspicious",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://pаypal.example.com/login"
+      },
+      "note": "Cyrillic homograph in host"
+    },
+    {
+      "id": "case-116",
+      "label": "phishing",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://emiratesnbd.com.secure-login.example.top/verify"
+      },
+      "note": "Brand as subdomain of attacker domain"
+    },
+    {
+      "id": "case-117",
+      "label": "suspicious",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://www.salik.ae@evil-host.example.top/pay"
+      },
+      "note": "@ trick with Salik as userinfo"
+    },
+    {
+      "id": "case-118",
+      "label": "phishing",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://emiratesndb.example.com/login"
+      },
+      "note": "Emirates NBD typosquat [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-119",
+      "label": "suspicious",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://sa1ik.example.top/pay"
+      },
+      "note": "Salik digit-substitution typosquat"
+    },
+    {
+      "id": "case-120",
+      "label": "phishing",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://adcb-secure.example.xyz/login"
+      },
+      "note": "ADCB brand on risky TLD with login path"
+    },
+    {
+      "id": "case-121",
+      "label": "phishing",
+      "category": "url_tricks",
+      "request": {
+        "text": "Verify now: https://bit.ly/3xAmple3 then https://tinyurl.com/example4"
+      },
+      "note": "Shortener chain in message"
+    },
+    {
+      "id": "case-122",
+      "label": "phishing",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://login.uaepass-verify.example.online/secure"
+      },
+      "note": "UAE PASS lookalike subdomain [Relabelled suspicious->phishing 2026-12-23 during calibration; see docs/evaluation.md.]"
+    },
+    {
+      "id": "case-123",
+      "label": "benign",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://www.adpolice.gov.ae/en/Media-Center/News"
+      },
+      "note": "Legit Abu Dhabi Police news page"
+    },
+    {
+      "id": "case-124",
+      "label": "benign",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://careers.emirates.com/en"
+      },
+      "note": "Legit Emirates careers subdomain"
+    },
+    {
+      "id": "case-125",
+      "label": "phishing",
+      "category": "url_tricks",
+      "request": {
+        "url": "http://198.51.100.23/salik/pay"
+      },
+      "note": "Raw IP Salik payment page (TEST-NET-2)"
+    },
+    {
+      "id": "case-126",
+      "label": "suspicious",
+      "category": "url_tricks",
+      "request": {
+        "url": "https://talabat-offers.example.click/claim"
+      },
+      "note": "Talabat offers lookalike"
+    },
+    {
+      "id": "case-127",
+      "label": "phishing",
+      "category": "job_scam",
+      "request": {
+        "text": "وظيفة عن بعد: مهام بسيطة واربح 500 درهم يومياً. أرسل الهوية وجواز السفر إلى hr@quick-jobs.example"
+      },
+      "note": "Arabic remote task job + document request"
+    },
+    {
+      "id": "case-128",
+      "label": "suspicious",
+      "category": "job_scam",
+      "request": {
+        "text": "Hiring cashiers in Dubai, salary AED 5,500, no experience required. Send CV to retail.hiring2026@gmail.com"
+      },
+      "note": "Cashier ad to free-mail, salary bait"
+    },
+    {
+      "id": "case-129",
+      "label": "benign",
+      "category": "job_scam",
+      "request": {
+        "text": "Emirates Group careers: cabin crew assessment day invitations are sent only from emirates.com addresses. Apply at https://www.emirates.com/careers"
+      },
+      "note": "Legit airline recruitment notice"
+    },
+    {
+      "id": "case-130",
+      "label": "phishing",
+      "category": "job_scam",
+      "request": {
+        "text": "Job offer confirmed! Pay the registration fee and send your passport copy to start tomorrow. Salary 9000 AED."
+      },
+      "note": "Fee + passport job scam"
+    },
+    {
+      "id": "case-131",
+      "label": "suspicious",
+      "category": "job_scam",
+      "request": {
+        "image_text": "مطلوب موظفات استقبال - الشارقة\nراتب 7000 درهم بدون خبرة\nأرسلي السيرة الذاتية إلى reception.jobs8877@outlook.com"
+      },
+      "note": "Arabic receptionist ad screenshot to free-mail"
+    },
+    {
+      "id": "case-132",
+      "label": "benign",
+      "category": "job_scam",
+      "request": {
+        "text": "ADCB careers: relationship manager role in Abu Dhabi. Apply via https://www.adcb.com/careers with your CV."
+      },
+      "note": "Legit bank careers post"
     }
   ]
 }

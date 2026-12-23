@@ -70,7 +70,7 @@ body {
 .layout {
   display: grid; gap: 1.2rem;
   grid-template-columns: minmax(340px, 5fr) minmax(340px, 7fr);
-  grid-template-areas: "input results" "input history";
+  grid-template-areas: "input results" "input history" "server server";
   align-items: start;
   padding: clamp(1rem, 3vw, 2rem);
   max-width: 1440px; margin: 0 auto;
@@ -78,8 +78,9 @@ body {
 .input-panel { grid-area: input; }
 .results-panel { grid-area: results; }
 .history-panel { grid-area: history; }
+.server-panel { grid-area: server; }
 @media (max-width: 920px) {
-  .layout { grid-template-columns: 1fr; grid-template-areas: "input" "results" "history"; }
+  .layout { grid-template-columns: 1fr; grid-template-areas: "input" "results" "history" "server"; }
 }
 
 .panel {
@@ -232,7 +233,7 @@ input:focus, textarea:focus { border-color: var(--accent); outline: none;
 /* ---------- print ---------- */
 @media print {
   body { background: #fff; color: #111; }
-  .topbar, .input-panel, .history-panel, .footer,
+  .topbar, .input-panel, .history-panel, .server-panel, .footer,
   .results-actions, .skip-link { display: none !important; }
   .layout { display: block; padding: 0; }
   .panel { box-shadow: none; border: none; background: #fff; padding: 0; }
@@ -242,3 +243,16 @@ input:focus, textarea:focus { border-color: var(--accent); outline: none;
   .agent-notes, .indicators dd, .gauge-label { color: #444; }
   .evidence-points { color: #111; }
 }
+
+/* ---------- server cases / stats ---------- */
+.stats-strip { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 0.4rem 0 0.9rem; }
+.stat-chip { border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.4rem 0.8rem; background: var(--bg-2); font-variant-numeric: tabular-nums; }
+.stat-chip strong { font-size: 1.05rem; margin-inline-end: 0.35rem; }
+.stat-chip.phishing strong { color: var(--phishing); }
+.stat-chip.suspicious strong { color: var(--suspicious); }
+.stat-chip.benign strong { color: var(--benign); }
+.case-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.case-row .history-item { flex: 1; min-width: 0; }
+.case-actions { display: flex; gap: 0.4rem; flex: none; }
+.case-actions .btn { padding: 0.35rem 0.7rem; font-size: 0.85rem; }

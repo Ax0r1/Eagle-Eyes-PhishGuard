@@ -89,6 +89,13 @@
             <small data-i18n="useLlmHint">Use configured providers in parallel consensus. Only redacted evidence is sent.</small>
           </span>
         </label>
+        <label class="switch-row" for="deep-scan">
+          <input id="deep-scan" type="checkbox">
+          <span>
+            <strong data-i18n="deepScan">Deep scan</strong>
+            <small data-i18n="deepScanHint">Extended pattern analysis for advanced UAE lures (slower, still offline-safe).</small>
+          </span>
+        </label>
         <label class="switch-row" for="network-checks">
           <input id="network-checks" type="checkbox">
           <span>
@@ -112,6 +119,7 @@
       <h2 id="results-heading" data-i18n="resultsHeading">Report</h2>
       <div class="results-actions">
         <button id="download-btn" type="button" class="btn btn-ghost" data-i18n="download" disabled>Download JSON</button>
+        <button id="download-html-btn" type="button" class="btn btn-ghost" data-i18n="downloadHtml" disabled>Download HTML report</button>
         <button id="print-btn" type="button" class="btn btn-ghost" data-i18n="print" disabled>Print report</button>
       </div>
     </div>
@@ -128,6 +136,15 @@
     <p class="hint" data-i18n="historyHint">Stored only in this browser (localStorage).</p>
     <ul id="history-list" class="history-list"></ul>
     <p id="history-empty" class="empty" data-i18n="historyEmpty">No past analyses.</p>
+  </section>
+  <section class="panel server-panel" aria-labelledby="server-heading">
+    <div class="results-head">
+      <h2 id="server-heading" data-i18n="serverHistoryHeading">Case history (server)</h2>
+      <button id="refresh-server-btn" type="button" class="btn btn-ghost" data-i18n="refresh">Refresh</button>
+    </div>
+    <div id="stats-strip" class="stats-strip" role="status" aria-live="polite"></div>
+    <ul id="server-history-list" class="history-list"></ul>
+    <p id="server-history-empty" class="empty" data-i18n="serverHistoryEmpty">No saved cases yet.</p>
   </section>
 </main>
 

@@ -1,9 +1,10 @@
 """Deterministic defensive agents.
 
-Every agent is pure, offline and explainable: it emits weighted ``Evidence``
-instead of an opaque label. No agent fetches a suspicious URL, executes an
-attachment, or submits a form. Live fetching is deliberately out of the MVP
-core; see docs/architecture.md for the SSRF-safe design for that adapter.
+Every agent is explainable: it emits weighted ``Evidence`` instead of an
+opaque label. No agent executes an attachment or submits a form. The only
+agents that touch the network are opt-in (``network_checks`` domain
+intelligence and the SSRF-safe ``deep_scan`` sandbox, which fetches a page
+as inert text without executing JavaScript or sending credentials).
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ import unicodedata
 from difflib import SequenceMatcher
 from urllib.parse import unquote, urlparse
 
-from . import domain_intel
+from . import deep_scan as deep_scan_module
+from . import domain_intel, threat_intel
 from .schemas import AgentResult, AnalysisRequest, Evidence
 
 AGENT_URL = "url_domain"
@@ -25,6 +27,7 @@ AGENT_ATTACHMENT = "attachment"
 AGENT_INTEL = "threat_intel"
 AGENT_JOB = "job_scam"
 AGENT_DOMAIN = "domain_intel"
+AGENT_DEEP = "deep_scan"
 
 # Brands commonly impersonated, mapped to their real domain(s). Detection is
 # similarity-based, not a blocklist: a brand's legitimate domain (or any
@@ -79,6 +82,20 @@ BRANDS: dict[str, tuple[str, ...]] = {
     "noon": ("noon.com",),
     "uaepass": ("uaepass.ae",),
     "aramex": ("aramex.com",),
+    "adib": ("adib.ae",),
+    "dib": ("dib.ae",),
+    "rakbank": ("rakbank.ae",),
+    "icp": ("icp.gov.ae",),
+    "mohre": ("mohre.gov.ae",),
+    "talabat": ("talabat.com",),
+    "careem": ("careem.com",),
+    # Wider Gulf (Saudi/Qatar/Kuwait impersonation reaches UAE residents)
+    "alrajhi": ("alrajhibank.com.sa",),
+    "stc": ("stc.com.sa",),
+    "ooredoo": ("ooredoo.qa", "ooredoo.com"),
+    "zain": ("zain.com", "kw.zain.com"),
+    # Official domains that merely contain another brand's name
+    "emiratesrc": ("emiratesrc.ae",),
 }
 
 # Display-name / message-text aliases (incl. Arabic) -> BRANDS key, so a
@@ -109,6 +126,14 @@ BRAND_ALIASES: dict[str, str] = {
     "العربية للطيران": "airarabia",
     "الهوية الرقمية": "uaepass",
     "أرامكس": "aramex",
+    "هيئة الطرق والمواصلات": "rta",
+    "بنك أبوظبي الإسلامي": "adib",
+    "بنك دبي الإسلامي": "dib",
+    "طلبات": "talabat",
+    "كريم": "careem",
+    "مصرف الراجحي": "alrajhi",
+    "emirates red crescent": "emiratesrc",
+    "الهلال الأحمر الإماراتي": "emiratesrc",
 }
 
 ALL_BRAND_DOMAINS = {d for domains in BRANDS.values() for d in domains}
@@ -128,19 +153,117 @@ CREDENTIAL_WORDS = (
     "log in", "login", "verify your account", "confirm your identity",
     "رمز عبور", "کد تأیید", "کد تایید", "وارد شوید", "احراز هویت",
     "كلمة المرور", "رمز التحقق", "تسجيل الدخول", "تأكيد هويتك",
-    "تحقق من حسابك", "أدخل الرمز",
+    "تحقق من حسابك", "أدخل الرمز", "كلمة السر", "أرسل الرمز",
+    "رمز التأكيد", "رقم البطاقة", "card number", "cvv",
+    "send the code", "share the otp", "share your otp",
+    "bank details", "بياناتك البنكية",
+)
+# Explicit secrets: asking for one under time pressure is a compound signal.
+SECRET_WORDS = (
+    "password", "otp", "one-time code", "verification code", "cvv",
+    "card number", "كلمة المرور", "كلمة السر", "رمز التحقق",
+    "رمز التأكيد", "أدخل الرمز", "أرسل الرمز", "رقم البطاقة",
+    "رمز عبور", "کد تأیید", "کد تایید",
 )
 URGENCY_WORDS = (
     "urgent", "immediately", "within 24 hours", "account suspended",
     "account will be closed", "final warning", "act now", "limited time",
     "فوری", "بلافاصله", "حساب شما مسدود", "آخرین اخطار",
     "عاجل", "فوراً", "فورا", "سيتم إغلاق حسابك", "تم تعليق حسابك",
-    "آخر تحذير", "خلال 24 ساعة",
+    "آخر تحذير", "خلال 24 ساعة", "الحين", "آخر فرصة", "قبل ما يتسكر",
+    "بيتسكر", "ينتهي اليوم", "today only", "expires today",
+    "action required", "immediate action",
 )
 PAYMENT_WORDS = (
     "gift card", "wire transfer", "bitcoin", "crypto payment",
     "pay the fee", "outstanding payment", "کارت هدیه", "واریز کنید",
     "ادفع الرسوم", "رسوم التسجيل", "تحويل بنكي", "بطاقة هدايا",
+    "pay now", "ادفع الحين", "حوّل المبلغ", "bank transfer",
+    "processing fee", "claim fee", "رسوم الاستلام",
+    "pay aed", "ادفع مبلغ", "سدد الآن", "سدد الحين",
+)
+
+# Gulf/UAE scam-pattern families. A family phrase alone is deliberately
+# below the warn threshold (25 < 35): legitimate fine/delivery/bank
+# notices mention the same topics. It escalates when combined with a
+# link to an unofficial domain and/or a credential/payment request,
+# which is what separates a scam lure from a genuine notification.
+# Phrases include Gulf dialect (الحين، بيتسكر، طردك محجوز) alongside
+# Modern Standard Arabic, English and Persian.
+SCAM_PATTERNS: tuple[tuple[str, str, int, tuple[str, ...]], ...] = (
+    ("delivery_fee_scam", "Delivery / customs fee lure", 25, (
+        "parcel is held", "package is held", "held at customs",
+        "customs fee", "delivery fee", "redelivery fee",
+        "pay to release your parcel", "release your shipment",
+        "shipment is waiting", "parcel is waiting", "package is waiting",
+        "shipment is on hold", "package on hold", "delivery charge",
+        "طردك محجوز", "شحنتك محجوزة", "رسوم جمركية", "رسوم الشحن",
+        "رسوم توصيل", "ادفع رسوم التوصيل", "لتحرير طردك",
+        "بسته شما توقیف", "هزینه گمرک",
+    )),
+    ("traffic_fine_scam", "Traffic fine / toll penalty lure", 25, (
+        "traffic fine", "unpaid fine", "fine is overdue",
+        "salik fine", "darb fine", "pay your fine",
+        "مخالفة مرورية", "عليك مخالفة", "غرامة مرورية",
+        "مخالفة سالك", "مخالفة درب", "سدد المخالفة", "ادفع المخالفة",
+        "جریمه رانندگی",
+    )),
+    ("bank_freeze_kyc_scam", "Bank freeze / KYC update lure", 25, (
+        "account will be frozen", "account frozen", "freeze your account",
+        "update your kyc", "kyc update", "kyc expired",
+        "reactivate your account", "account has been blocked",
+        "account is locked", "account locked", "unlock your account",
+        "سيتم تجميد حسابك", "تجميد الحساب", "حسابك بيتسكر",
+        "حسابك مقفل", "تم قفل حسابك",
+        "تحديث بياناتك البنكية", "حدّث بياناتك", "تفعيل حسابك",
+        "تم حظر حسابك", "حساب شما مسدود",
+    )),
+    ("id_expiry_scam", "UAE PASS / Emirates ID expiry lure", 25, (
+        "emirates id expires", "emirates id expired", "id renewal fee",
+        "uae pass expires", "uae pass suspended", "renew your emirates id",
+        "انتهت هويتك", "تجديد الهوية", "الهوية منتهية",
+        "انتهاء الهوية الرقمية", "تم إيقاف الهوية الرقمية",
+    )),
+    ("telecom_points_scam", "Telecom points-expiry lure", 25, (
+        "points expire", "points will expire", "points expiring",
+        "redeem your points before", "نقاطك بتخلص", "نقاطك تنتهي",
+        "انتهاء النقاط", "استبدل نقاطك قبل",
+    )),
+    ("investment_doubling_scam", "Investment doubling / guaranteed-return lure", 35, (
+        "double your money", "double your investment", "guaranteed profit",
+        "guaranteed returns", "ضاعف فلوسك", "ضاعف استثمارك",
+        "أرباح مضمونة", "ربح مضمون", "استثمر وضاعف",
+        "عوائد مضمونة", "أرباح شهرية مضمونة", "deposit and earn",
+        "سود تضمینی", "پولت رو دو برابر",
+    )),
+    ("task_scam", "Like-and-earn / WhatsApp task scam", 35, (
+        "like videos and earn", "earn by liking", "complete tasks and earn",
+        "earn daily from your phone", "part-time job on whatsapp",
+        "مهام واتساب", "اربح من الهاتف", "شغل من البيت براتب يومي",
+        "اكسب يومياً من جوالك", "مهام بسيطة واربح",
+    )),
+    ("prize_lottery_scam", "Prize / lottery lure", 35, (
+        "you have won", "you won a prize", "claim your prize",
+        "won aed", "lucky winner", "you are a winner",
+        "فزت بجائزة", "ربحت جائزة", "استلم جائزتك", "تم اختيارك للفوز",
+        "مبروك فزت", "برنده جایزه",
+    )),
+    ("utility_disconnection_scam", "Utility disconnection lure", 25, (
+        "electricity will be disconnected", "service will be disconnected",
+        "disconnection notice", "قطع الكهرباء", "سيتم قطع الخدمة",
+        "فصل الخدمة", "قطع الماء والكهرباء",
+    )),
+    ("school_visa_fee_scam", "School / visa fee lure", 20, (
+        "pay school fees", "school fees via", "visa fee payment",
+        "pay your visa fee", "visa will be cancelled", "residency visa will",
+        "سيتم إلغاء تأشيرتك", "إلغاء الإقامة",
+        "رسوم المدرسة عبر", "ادفع رسوم التأشيرة",
+        "رسوم التأشيرة", "تجديد التأشيرة عبر الرابط",
+    )),
+    ("charity_pressure_scam", "Charity donation pressure lure", 20, (
+        "donate now", "urgent donation", "تبرع الحين", "تبرع الآن",
+        "صدقة عاجلة", "ساعد الأيتام الآن", "donate urgently",
+    )),
 )
 
 URL_RE = re.compile(r"https?://[^\s<>'\")\]]+", re.IGNORECASE)
@@ -251,7 +374,7 @@ def url_domain_agent(req: AnalysisRequest) -> AgentResult:
         if "@" in parsed.netloc:
             evidence.append(_ev(
                 AGENT_URL, "url_userinfo", "URL hides its real host behind '@'",
-                "Text before '@' is not the destination", 30))
+                "Text before '@' is not the destination", 40))
 
         if host.startswith("xn--") or ".xn--" in host:
             evidence.append(_ev(
@@ -325,7 +448,7 @@ def url_domain_agent(req: AnalysisRequest) -> AgentResult:
                 evidence.append(_ev(
                     AGENT_URL, "brand_in_domain",
                     f"Brand name '{brand}' used on an unrelated domain",
-                    f"{host} is not {' / '.join(BRANDS[brand])}", 45))
+                    f"{host} is not {' / '.join(BRANDS[brand])}", 50))
             else:
                 squashed_sld = re.sub(r"[^a-z0-9]", "", _sld(host))
                 for brand, real_domains in BRANDS.items():
@@ -433,6 +556,44 @@ def content_brand_agent(req: AnalysisRequest) -> AgentResult:
             AGENT_CONTENT, "payment_request", "Unusual payment request",
             ", ".join(payment[:4]), 25))
 
+    # Explicit secret + time pressure: the classic OTP-harvest compound.
+    if hits(SECRET_WORDS) and urgency:
+        evidence.append(_ev(
+            AGENT_CONTENT, "credential_urgency_compound",
+            "Asks for a secret under time pressure",
+            "Legitimate providers never demand codes urgently", 15))
+
+    # Gulf/UAE scam-pattern families (see SCAM_PATTERNS). A family alone
+    # stays below the warn threshold; an unofficial link and/or a
+    # credential/payment request escalates it.
+    matched_patterns = []
+    for code, title, points, phrases in SCAM_PATTERNS:
+        found = hits(phrases)
+        if found:
+            matched_patterns.append(code)
+            evidence.append(_ev(
+                AGENT_CONTENT, code, title, ", ".join(found[:3]), points))
+    if matched_patterns:
+        urls_now = extract_urls(req)
+        unofficial = [
+            u for u in urls_now
+            if (urlparse(u).hostname or "") not in SHORTENERS
+            and _registrable(urlparse(u).hostname or "")
+            not in ALL_BRAND_DOMAINS
+            and not (urlparse(u).hostname or "").endswith(".gov.ae")
+            and _registrable(urlparse(u).hostname or "") not in {"u.ae", "gov.ae"}
+        ]
+        if unofficial:
+            evidence.append(_ev(
+                AGENT_CONTENT, "scam_pattern_unofficial_link",
+                "Scam pattern links to an unofficial domain",
+                (urlparse(unofficial[0]).hostname or "")[:80], 15))
+        if cred or payment:
+            evidence.append(_ev(
+                AGENT_CONTENT, "scam_pattern_escalation",
+                "Scam pattern combined with credential/payment request",
+                ", ".join(matched_patterns[:3]), 10))
+
     # Link text that looks like one domain but points at another.
     for label, href in re.findall(
         r"\[([^\]]+)\]\((https?://[^)]+)\)", req.text or ""
@@ -505,7 +666,7 @@ def attachment_agent(req: AnalysisRequest) -> AgentResult:
         if ext in DANGEROUS_EXTS:
             evidence.append(_ev(
                 AGENT_ATTACHMENT, "executable_attachment",
-                "Executable / script attachment", name, 50))
+                "Executable / script attachment", name, 65))
         if ext in MACRO_EXTS:
             evidence.append(_ev(
                 AGENT_ATTACHMENT, "macro_document",
@@ -531,21 +692,46 @@ def attachment_agent(req: AnalysisRequest) -> AgentResult:
 
 
 # --------------------------------------------------------------------------- #
-# 5. Threat-intel agent (offline heuristics; feed adapters plug in here)
+# 5. Threat-intel agent (operator-supplied local feed; never auto-downloaded)
 # --------------------------------------------------------------------------- #
 def threat_intel_agent(req: AnalysisRequest,
-                       blocklisted_domains: set[str] | None = None) -> AgentResult:
-    evidence: list[Evidence] = []
-    notes = ["Offline mode: no external feed queried."]
-    blocklist = {d.lower() for d in (blocklisted_domains or set())}
-    for raw in extract_urls(req):
-        host = (urlparse(raw).hostname or "").lower()
-        if host and (_registrable(host) in blocklist or host in blocklist):
-            evidence.append(_ev(
-                AGENT_INTEL, "blocklisted", "Domain is on a known-bad list",
-                host, 60))
-    return _finish(AGENT_INTEL, evidence, notes)
+                       blocklisted_domains: set[str] | None = None,
+                       feed: threat_intel.ThreatFeed | None = None
+                       ) -> AgentResult:
+    """Match URLs against a known-bad feed imported from a local file.
 
+    The feed comes from ``PHISHGUARD_THREAT_FEED`` (txt/CSV/URLhaus CSV)
+    unless injected. With no feed configured this is a note only.
+    """
+    evidence: list[Evidence] = []
+    if feed is None and blocklisted_domains:
+        feed = threat_intel.ThreatFeed(
+            domains={d.lower() for d in blocklisted_domains},
+            source="injected blocklist", entries=len(blocklisted_domains))
+    if feed is None:
+        feed = threat_intel.configured_feed()
+    if feed is None:
+        return _finish(AGENT_INTEL, evidence, [
+            ("No threat-intel feed configured: set PHISHGUARD_THREAT_FEED "
+             "to a local txt/CSV/URLhaus feed file to enable matching.")])
+    if feed.error:
+        return _finish(AGENT_INTEL, evidence,
+                       [f"Threat-intel feed unavailable: {feed.error}"])
+
+    notes = [(f"Threat-intel feed: {feed.entries} indicators "
+              f"from {feed.source or 'local file'}.")]
+    titles = {
+        "exact_url": "URL is listed verbatim in the threat-intel feed",
+        "domain": "Domain is listed in the threat-intel feed",
+        "subdomain": "Subdomain of a domain listed in the threat-intel feed",
+    }
+    for raw in extract_urls(req):
+        matched = feed.match(raw)
+        if matched:
+            kind, points = matched
+            evidence.append(_ev(
+                AGENT_INTEL, f"feed_{kind}", titles[kind], raw[:160], points))
+    return _finish(AGENT_INTEL, evidence, notes)
 
 
 # --------------------------------------------------------------------------- #
@@ -624,6 +810,13 @@ def job_scam_agent(req: AnalysisRequest) -> AgentResult:
             AGENT_JOB, "salary_no_experience",
             "Advertised salary with no experience required",
             "Common bait in recruitment scams; verify with the company", 10))
+
+    if any(w in text for w in ("passport", "جواز السفر", "گذرنامه")):
+        evidence.append(_ev(
+            AGENT_JOB, "passport_request",
+            "Asks applicants for a passport copy",
+            "High identity-theft risk; legitimate employers verify "
+            "documents through official channels", 15))
 
     fees = [w for w in FEE_WORDS if w in text]
     if fees:
@@ -718,6 +911,106 @@ def domain_intel_agent(req: AnalysisRequest) -> AgentResult:
     return _finish(AGENT_DOMAIN, evidence, notes)
 
 
+# --------------------------------------------------------------------------- #
+# 8. Deep-scan sandbox agent (opt-in SSRF-safe page inspection)
+# --------------------------------------------------------------------------- #
+def _score_deep_scan(findings) -> list[Evidence]:
+    evidence: list[Evidence] = []
+    host = findings.final_host
+    registrable = _registrable(host) if host else ""
+    claimed = _claimed_brands(f"{findings.title}\n{findings.text_sample}")
+    unrelated_claims = [b for b in claimed
+                        if registrable not in BRANDS[b]]
+    brand = unrelated_claims[0] if unrelated_claims else None
+
+    password_forms = [f for f in findings.forms if f.has_password]
+    sensitive_forms = [f for f in findings.forms
+                       if f.has_password or f.has_otp or f.has_card]
+
+    if password_forms and brand:
+        evidence.append(_ev(
+            AGENT_DEEP, "deep_password_brand_impersonation",
+            f"Password form on a page claiming to be '{brand}' "
+            "from an unrelated domain",
+            f"{host} is not {' / '.join(BRANDS[brand])}", 55))
+    elif brand:
+        evidence.append(_ev(
+            AGENT_DEEP, "deep_brand_claim_unrelated",
+            f"Page claims to be '{brand}' from an unrelated domain",
+            f"{host} is not {' / '.join(BRANDS[brand])}", 35))
+    elif password_forms:
+        evidence.append(_ev(
+            AGENT_DEEP, "deep_password_form",
+            "Page contains a password form",
+            f"{host} title: {findings.title[:80] or '(none)'}", 20))
+
+    for form in sensitive_forms:
+        if form.action_host and \
+                _registrable(form.action_host) != registrable:
+            evidence.append(_ev(
+                AGENT_DEEP, "deep_form_posts_elsewhere",
+                "Credential form submits to a different domain",
+                f"{host} -> {form.action_host}", 40))
+            break
+
+    if any(f.has_card for f in findings.forms):
+        evidence.append(_ev(
+            AGENT_DEEP, "deep_card_fields",
+            "Page asks for payment-card details", host, 35))
+    if any(f.has_otp for f in findings.forms):
+        evidence.append(_ev(
+            AGENT_DEEP, "deep_otp_fields",
+            "Page asks for a one-time code (OTP)", host, 35))
+
+    if password_forms and findings.final_url.startswith("http://"):
+        evidence.append(_ev(
+            AGENT_DEEP, "deep_login_plain_http",
+            "Login form served over plain HTTP (no TLS)", host, 35))
+
+    for kind, target_host in (
+            ("meta_refresh", findings.meta_refresh_host),
+            ("js_redirect", findings.js_redirect_host)):
+        if target_host and _registrable(target_host) != registrable:
+            evidence.append(_ev(
+                AGENT_DEEP, f"deep_{kind}_elsewhere",
+                f"Page redirects ({kind.replace('_', ' ')}) "
+                "to a different domain",
+                f"{host} -> {target_host}", 20))
+    return evidence
+
+
+def deep_scan_agent(req: AnalysisRequest) -> AgentResult:
+    """Sandbox-inspect up to two URLs, only when the caller opted in.
+
+    ``allow_private_hosts`` is deliberately never populated here: request
+    data must not be able to aim the scanner at internal addresses.
+    """
+    if not req.deep_scan:
+        return _finish(AGENT_DEEP, [], [
+            ("Deep scan off: enable deep_scan for SSRF-safe sandbox "
+             "inspection of the page and its forms.")])
+    urls = extract_urls(req)
+    if not urls:
+        return _finish(AGENT_DEEP, [], ["No URL to deep-scan."])
+
+    evidence: list[Evidence] = []
+    notes: list[str] = []
+    for raw in urls[:2]:
+        findings = deep_scan_module.scan_url(raw)
+        if findings.error:
+            notes.append(f"{raw[:100]}: {findings.error}")
+            continue
+        evidence.extend(_score_deep_scan(findings))
+        notes.append(
+            f"{findings.final_host}: HTTP {findings.status}, "
+            f"title '{findings.title[:60] or '(none)'}', "
+            f"{len(findings.forms)} form(s), "
+            f"{len(findings.redirect_chain) - 1} redirect(s)")
+        notes.extend(f"{findings.final_host}: {n}" for n in findings.notes)
+    return _finish(AGENT_DEEP, evidence, notes)
+
+
+
 DETERMINISTIC_AGENTS = (
     url_domain_agent,
     email_auth_agent,
@@ -726,4 +1019,5 @@ DETERMINISTIC_AGENTS = (
     threat_intel_agent,
     job_scam_agent,
     domain_intel_agent,
+    deep_scan_agent,
 )

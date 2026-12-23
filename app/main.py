@@ -5,14 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .cases import CaseStore
 from .config import Settings
 from .eml_parser import parse_eml
 from .orchestrator import Orchestrator
+from .report_export import evidence_csv, render_html_report, stix_bundle
 from .schemas import AnalysisRequest
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -21,7 +23,7 @@ app = FastAPI(
     title="Eagle-Eyes-PhishGuard",
     description="Defensive multi-agent anti-phishing analysis. "
                 "Bring your own OpenAI and/or Claude key.",
-    version="1.0.0",
+    version="2.0.0",
 )
 
 
@@ -37,6 +39,51 @@ class AnalyseIn(BaseModel):
     language: str = "en"
     use_llm: bool = True
     network_checks: bool = False
+    deep_scan: bool = False
+
+
+# -- case history -------------------------------------------------------- #
+_stores: dict[str, CaseStore] = {}
+
+
+def get_store() -> CaseStore:
+    """Case store for the configured DB path (cached per path)."""
+    import os
+
+    path = os.environ.get("PHISHGUARD_CASE_DB", "./phishguard_cases.db")
+    if path not in _stores:
+        _stores[path] = CaseStore(path)
+    return _stores[path]
+
+
+def _request_summary(request: AnalysisRequest, kind: str) -> dict:
+    # Deliberately no message body: enough to identify the case, and the
+    # store redacts everything again before writing.
+    return {
+        "input_kind": kind,
+        "url": request.url,
+        "subject": request.subject,
+        "sender": request.sender,
+        "has_text": bool(request.text),
+        "has_image_text": bool(request.image_text),
+        "attachments": len(request.attachments or []),
+    }
+
+
+def _save_case(report: dict, request: AnalysisRequest, kind: str) -> dict:
+    try:
+        report["case_id"] = get_store().save_case(
+            report, _request_summary(request, kind))
+    except Exception:  # noqa: BLE001 - history must never break analysis
+        report["case_id"] = None
+    return report
+
+
+def _get_case_or_404(case_id: int) -> dict:
+    case = get_store().get_case(case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    return case
 
 
 @app.get("/", include_in_schema=False)
@@ -71,13 +118,16 @@ def analyse(payload: AnalyseIn) -> dict:
         report = Orchestrator().analyse(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return report.to_dict()
+    kind = ("url" if request.url else "email" if request.sender
+            else "screenshot" if request.image_text else "message")
+    return _save_case(report.to_dict(), request, kind)
 
 
 @app.post("/v1/analyse/eml")
 async def analyse_eml(file: Annotated[UploadFile, File()],
                       use_llm: bool = True,
-                      network_checks: bool = False) -> dict:
+                      network_checks: bool = False,
+                      deep_scan: bool = False) -> dict:
     """Analyse an uploaded .eml file. Attachments are fingerprinted
     (metadata only), never saved or executed."""
     raw = await file.read()
@@ -87,4 +137,62 @@ async def analyse_eml(file: Annotated[UploadFile, File()],
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     request.use_llm = use_llm
     request.network_checks = network_checks
-    return Orchestrator().analyse(request).to_dict()
+    if hasattr(request, "deep_scan"):
+        request.deep_scan = deep_scan
+    report = Orchestrator().analyse(request)
+    return _save_case(report.to_dict(), request, "eml")
+
+
+@app.get("/v1/cases")
+def list_cases(limit: int = Query(50, ge=1, le=500),
+               verdict: str | None = None) -> dict:
+    return {"cases": get_store().list_cases(limit=limit, verdict=verdict)}
+
+
+@app.get("/v1/stats")
+def case_stats() -> dict:
+    return get_store().stats()
+
+
+@app.get("/v1/cases/{case_id}")
+def get_case(case_id: int) -> dict:
+    return _get_case_or_404(case_id)
+
+
+@app.delete("/v1/cases/{case_id}")
+def delete_case(case_id: int) -> dict:
+    if not get_store().delete_case(case_id):
+        raise HTTPException(status_code=404, detail="case not found")
+    return {"deleted": case_id}
+
+
+@app.get("/v1/cases/{case_id}/report.html")
+def case_report_html(case_id: int, lang: str = "en") -> HTMLResponse:
+    case = _get_case_or_404(case_id)
+    return HTMLResponse(
+        render_html_report(case["report"], case=case,
+                           lang="ar" if lang == "ar" else "en"),
+        headers={"Content-Disposition":
+                 f'attachment; filename="phishguard-case-{case_id}.html"'},
+    )
+
+
+@app.get("/v1/cases/{case_id}/stix.json")
+def case_stix(case_id: int) -> JSONResponse:
+    case = _get_case_or_404(case_id)
+    return JSONResponse(
+        stix_bundle(case["report"], case=case),
+        headers={"Content-Disposition":
+                 f'attachment; filename="phishguard-case-{case_id}-stix.json"'},
+    )
+
+
+@app.get("/v1/cases/{case_id}/evidence.csv")
+def case_evidence_csv(case_id: int) -> Response:
+    case = _get_case_or_404(case_id)
+    return Response(
+        evidence_csv(case["report"]),
+        media_type="text/csv",
+        headers={"Content-Disposition":
+                 f'attachment; filename="phishguard-case-{case_id}-evidence.csv"'},
+    )

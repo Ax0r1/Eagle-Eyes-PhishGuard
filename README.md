@@ -13,8 +13,8 @@ Built Arabic-first for the UAE fraud landscape — local bank, telecom,
 delivery and government impersonation, Arabic/Persian/English lures and
 recruitment scams — with a bilingual (Arabic RTL / English) web
 dashboard, a Chrome extension, domain intelligence and an honest,
-reproducible evaluation harness (88.9% exact-label accuracy, zero false
-positives on the labelled case set; see `docs/evaluation.md`).
+reproducible evaluation harness (132 labelled cases incl. hard negatives;
+see `docs/evaluation.md` for numbers and honest caveats).
 
 > Eagle-Eyes-PhishGuard is a defensive tool for analysing suspicious
 > content you have received or are authorised to review. It never sends
@@ -31,7 +31,8 @@ positives on the labelled case set; see `docs/evaluation.md`).
 | Email Authentication | SPF/DKIM/DMARC results, From/Reply-To/Return-Path mismatch, display-name spoofing |
 | Content & Brand | Urgency/threats, credential & OTP requests, unusual payment requests, link-text mismatch, quishing, prompt injection aimed at an AI reviewer |
 | Attachment | Double extensions, executables/scripts, macro documents, protected archives — static metadata only |
-| Threat Intel | Known-bad domain matching; external feed adapters plug in here |
+| Threat Intel | Known-bad URL/domain matching from operator-supplied local feeds (txt/CSV/URLhaus format) |
+| Deep Scan | SSRF-safe page inspection: credential/card/OTP forms, cross-host form posts, hidden redirects — no JS, no form submission |
 | Domain Intel | Opt-in DNS, TLS certificate and domain-age (RDAP) checks with SSRF protections; never fetches the suspicious page |
 | Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic/Persian) |
 | Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
@@ -72,7 +73,7 @@ See `extension/README.md` for load-unpacked install steps.
 ## Evaluate it yourself
 
 ```bash
-python scripts/evaluate.py   # 54 labelled cases, confusion matrix, F1
+python scripts/evaluate.py   # 132 labelled cases, confusion matrix, F1
 ```
 
 ## Quick start (CLI, no key required)

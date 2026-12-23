@@ -68,6 +68,8 @@ class AnalysisRequest:
     use_llm: bool = True
     # Opt-in live DNS/TLS/RDAP domain checks (never fetches the page).
     network_checks: bool = False
+    # Opt-in SSRF-safe sandbox fetch + HTML form inspection of the URL.
+    deep_scan: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AnalysisRequest:
