@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eagle-Eyes PhishGuard — عين الصقر</title>
+<meta name="description" content="Multi-agent anti-phishing built for the UAE. Analyse suspicious links and messages in Arabic or English, instantly, in your browser.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <div class="orb orb-gold"></div><div class="orb orb-cyan"></div>
+  <div class="grid"></div>
+</div>
+
+<header class="nav">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 3 56 12v20c0 15-10 24-24 29C18 56 8 47 8 32V12Z"
+        fill="none" stroke="url(#goldGrad)" stroke-width="3"/>
+      <path d="M18 26c6-7 14-10 22-8-4 1-7 3-9 6 5-1 9 0 13 3-6 0-10 2-13 6-4 5-11 6-16 3 3-1 5-3 6-6-3 1-6 0-8-2 2 0 4-1 5-2Z"
+        fill="url(#goldGrad)"/>
+      <circle cx="34" cy="24" r="2.4" fill="#0a1120"/>
+      <defs><linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f6c453"/><stop offset="1" stop-color="#d97706"/>
+      </linearGradient></defs>
+    </svg>
+    <span>Eagle-Eyes <strong>PhishGuard</strong></span>
+  </div>
+  <nav>
+    <a href="#analyser" data-i18n="analyserTitle">Live analyser</a>
+    <a href="#features" data-i18n="featuresTitle">Beyond the browser edition</a>
+    <a href="https://github.com/Ax0r1/Eagle-Eyes-PhishGuard">GitHub</a>
+    <button id="langToggle" type="button" class="lang-btn">العربية</button>
+  </nav>
+</header>
+
+<main>
+<section class="hero">
+  <div class="hero-art" aria-hidden="true">
+    <svg viewBox="0 0 520 420" role="img" aria-label="Golden eagle shield">
+      <defs>
+        <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/>
+          <stop offset="1" stop-color="#b45309"/>
+        </linearGradient>
+        <linearGradient id="goldDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#d97706"/><stop offset="1" stop-color="#78350f"/>
+        </linearGradient>
+        <radialGradient id="halo" cx=".5" cy=".45" r=".55">
+          <stop offset="0" stop-color="#f6c453" stop-opacity=".35"/>
+          <stop offset="1" stop-color="#f6c453" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle cx="260" cy="200" r="195" fill="url(#halo)"/>
+      <circle class="ring" cx="260" cy="200" r="178" fill="none"
+        stroke="#22d3ee" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="4 10"/>
+      <circle class="ring ring2" cx="260" cy="200" r="152" fill="none"
+        stroke="#f6c453" stroke-opacity=".4" stroke-width="1.5" stroke-dasharray="2 8"/>
+      <!-- shield -->
+      <path d="M260 52 392 96v104c0 84-56 140-132 168C184 340 128 284 128 200V96Z"
+        fill="#0d1830" fill-opacity=".72" stroke="url(#gold)" stroke-width="4"/>
+      <path d="M260 74 370 110v90c0 70-46 118-110 142-64-24-110-72-110-142v-90Z"
+        fill="none" stroke="#22d3ee" stroke-opacity=".35" stroke-width="1.5"/>
+      <!-- wings -->
+      <path class="wing" d="M252 196C206 150 168 138 148 142c16 10 26 24 30 40-12-4-24-4-34 2 16 6 28 18 34 34-10-2-20 0-28 6 24 16 58 14 84-4Z"
+        fill="url(#goldDark)"/>
+      <path class="wing" d="M268 196c46-46 84-58 104-54-16 10-26 24-30 40 12-4 24-4 34 2-16 6-28 18-34 34 10-2 20 0 28 6-24 16-58 14-84-4Z"
+        fill="url(#goldDark)"/>
+      <!-- eagle head -->
+      <path d="M260 108c26 0 46 14 56 36-12-6-24-8-34-6 12 6 20 16 24 30-14-8-28-10-40-6l-6 34-6-34c-12-4-26-2-40 6 4-14 12-24 24-30-10-2-22 0-34 6 10-22 30-36 56-36Z"
+        fill="url(#gold)"/>
+      <path d="M246 196h28l-14 30Z" fill="url(#gold)"/>
+      <circle cx="238" cy="152" r="6" fill="#0a1120"/>
+      <circle cx="282" cy="152" r="6" fill="#0a1120"/>
+      <circle cx="240" cy="150" r="2" fill="#7dd3fc"/>
+      <circle cx="284" cy="150" r="2" fill="#7dd3fc"/>
+      <!-- skyline -->
+      <path d="M176 330h168M196 330v-26h12v26m14 0v-40l8-14 8 14v40m16 0v-22h14v22m14 0v-34h12v34m14 0v-20h12v20"
+        fill="none" stroke="#22d3ee" stroke-opacity=".55" stroke-width="2.5"/>
+    </svg>
+  </div>
+  <div class="hero-copy">
+    <p class="eyebrow">UAE · ARABIC-FIRST · EXPLAINABLE</p>
+    <h1>Eagle-Eyes <span class="grad">PhishGuard</span></h1>
+    <p class="arabic-title" lang="ar" dir="rtl">عين الصقر — حارس التصيّد</p>
+    <p class="tagline" data-i18n="tagline">Multi-agent anti-phishing, built for the UAE</p>
+    <p class="sub" data-i18n="heroSub"></p>
+    <div class="cta-row">
+      <a class="btn btn-gold" href="#analyser" data-i18n="cta">Analyse now</a>
+      <a class="btn btn-ghost" href="https://github.com/Ax0r1/Eagle-Eyes-PhishGuard"
+         data-i18n="github">Full version on GitHub</a>
+    </div>
+    <dl class="stats">
+      <div><dt>132</dt><dd data-i18n="statCases"></dd></div>
+      <div><dt>13</dt><dd data-i18n="statAgents"></dd></div>
+      <div><dt>11</dt><dd data-i18n="statFamilies"></dd></div>
+      <div><dt>74</dt><dd data-i18n="statTests"></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="analyser" class="panel glass">
+  <h2 data-i18n="analyserTitle">Live analyser</h2>
+  <p class="muted" data-i18n="analyserSub"></p>
+  <div class="samples">
+    <button type="button" id="sample-lure" data-i18n="sampleLure"></button>
+    <button type="button" id="sample-salik" data-i18n="sampleSalik"></button>
+    <button type="button" id="sample-legit" data-i18n="sampleLegit"></button>
+  </div>
+  <label for="urlInput" data-i18n="urlLabel">Suspicious URL</label>
+  <input id="urlInput" type="url" inputmode="url" autocomplete="off"
+         spellcheck="false" dir="ltr">
+  <label for="textInput" data-i18n="textLabel">Message text</label>
+  <textarea id="textInput" rows="4"></textarea>
+  <button type="button" id="runBtn" class="btn btn-gold btn-wide"
+          data-i18n="run">Analyse</button>
+
+  <div id="result" class="result" hidden aria-live="polite">
+    <div class="verdict-row">
+      <div id="gauge" class="gauge" role="img">
+        <div class="gauge-inner"><span id="scoreText">0</span><small>/100</small></div>
+      </div>
+      <div>
+        <p id="verdictText" class="verdict"></p>
+        <p id="actionText" class="action"></p>
+      </div>
+    </div>
+    <h3 data-i18n="evidence">Evidence</h3>
+    <ul id="evidenceList" class="evidence"></ul>
+  </div>
+</section>
+
+<section id="features" class="section">
+  <h2 data-i18n="featuresTitle">Beyond the browser edition</h2>
+  <div class="cards">
+    <article class="card glass"><h3>🛡 Deep-Scan Sandbox</h3>
+      <p>SSRF-safe page inspection: credential, OTP and card forms,
+      cross-host form posts and hidden redirects — no JavaScript
+      execution, no form submission, ever.</p></article>
+    <article class="card glass"><h3>🤖 Dual-LLM Consensus</h3>
+      <p>OpenAI and Claude review redacted evidence independently, in
+      parallel. Deterministic agents anchor the verdict, so no single
+      model can silently flip a decision.</p></article>
+    <article class="card glass"><h3>🇦🇪 Gulf Scam Patterns</h3>
+      <p>Salik fines, delivery fees, bank freeze, UAE PASS expiry,
+      telecom points, job and task scams — in Arabic, Gulf dialect,
+      English and Persian.</p></article>
+    <article class="card glass"><h3>🌐 Domain Intelligence</h3>
+      <p>DNS, TLS and RDAP domain-age checks with SSRF protections, plus
+      threat-intel feed import (URLhaus-style lists).</p></article>
+    <article class="card glass"><h3>🧾 Cases &amp; SOC Export</h3>
+      <p>Server case history with statistics, bilingual HTML reports,
+      STIX 2.1 bundles and evidence CSV for security teams.</p></article>
+    <article class="card glass"><h3>🧩 Chrome Extension</h3>
+      <p>Bilingual in-page warning banner before credentials are typed,
+      with an offline heuristic fallback when the local API is down.</p></article>
+  </div>
+</section>
+
+<section class="section">
+  <h2 data-i18n="howTitle">How it works</h2>
+  <ol class="steps">
+    <li class="glass"><strong>1</strong><p>Submit a URL, message,
+      screenshot, email or attachment — any channel, one verdict.</p></li>
+    <li class="glass"><strong>2</strong><p>Specialist agents score
+      weighted, human-readable evidence; secrets are redacted first.</p></li>
+    <li class="glass"><strong>3</strong><p>Two LLM analysts vote;
+      consensus combines deterministic evidence (60%) with opinion
+      (40%).</p></li>
+    <li class="glass"><strong>4</strong><p>You get a verdict, a 0–100
+      score, the evidence behind it and a recommended action.</p></li>
+  </ol>
+  <p class="honest glass" data-i18n="honest"></p>
+</section>
+</main>
+
+<footer>
+  <p class="author">MUHAMMED ALI BLOOSHI
+    <span lang="ar" dir="rtl">— محمد علي بلوشي</span></p>
+  <p><a href="https://github.com/Ax0r1/Eagle-Eyes-PhishGuard">
+    github.com/Ax0r1/Eagle-Eyes-PhishGuard</a> · MIT License ·
+    Defensive security only</p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
