@@ -66,7 +66,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Or with Docker: `docker compose up --build`.
 
-## v4.0 — platform security, integrations and feedback
+## Platform security, integrations and feedback — platform security, integrations and feedback
 
 - **API-key auth with roles**: set `PHISHGUARD_API_KEYS="key:admin,key2:analyst,key3:viewer"`
   to protect the API (viewer = read, analyst = analyse/feedback,
@@ -89,7 +89,7 @@ Or with Docker: `docker compose up --build`.
   Arabic RTL / English.
 - Honest scope: see `docs/feature-matrix.md` and `docs/limitations.md`.
 
-## v3.0 — phone, QR, PWA and feed import
+## Phone, QR, PWA and feed import — phone, QR, PWA and feed import
 
 - **Phone checker** (web + CLI `--phone` + API `phone_number`): official
   UAE helplines score benign; premium-rate callback numbers, helpline

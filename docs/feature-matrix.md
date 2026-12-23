@@ -24,11 +24,11 @@ implemented but needs operator credentials; it never fabricates results.
 | Telegram / WhatsApp official integrations | Not yet | Requires platform business accounts |
 | Voice-phishing transcript analysis | Implemented (v4) | Transcript text analysed; speech-to-text itself not bundled |
 | STIX 2.1 / TAXII client | Partial (v5) | Implemented; live sync needs operator server credentials |
-| PostgreSQL+pgvector / Redis jobs | Partial (v5/v6) | Migrations, repository, queue + worker implemented; live servers not exercised in dev env. Kafka/Kubernetes not yet |
-| ClamAV / YARA attachment scanning | Partial (v5/v6) | Adapters + compose service; engines active only when daemon/rules present |
+| PostgreSQL+pgvector / Redis jobs | Partial | Migrations, repository, queue + worker implemented; live servers not exercised in dev env. Kafka/Kubernetes not yet |
+| ClamAV / YARA attachment scanning | Partial | Adapters + compose service; engines active only when daemon/rules present |
 | Automated response (block/quarantine integrations) | Not yet | Recommended action only; human executes |
 
-## v5.0 additions (2026-12-23)
+## Platform additions (2026-12-23)
 
 | Item | Status | Evidence |
 |---|---|---|
@@ -45,12 +45,12 @@ implemented but needs operator credentials; it never fabricates results.
 | Monitoring /metrics, deep health, backup/restore | COMPLETE | test_v5_soc.py |
 | Full suite | 163 passed, 1 skipped | pytest 2026-12-23 |
 
-## v6.0 infrastructure (2026-12-23)
+## Infrastructure (2026-12-23)
 
 | Item | Status | Evidence |
 |---|---|---|
 | Repository abstraction (SQLite + PostgreSQL/pgvector) | PARTIAL | app/repository.py; PG not live-tested in dev env |
-| Migration runner + checksums, migrations/002_v6.sql | PARTIAL | code + tests; applied only against live PG |
+| Migration runner + checksums, migrations | PARTIAL | code + tests; applied only against live PG |
 | Redis job queue + independent worker + DLQ | PARTIAL | app/jobs.py, scripts/worker.py; fake-client tests, no live Redis in dev env |
 | In-process queue fallback | COMPLETE | tests/test_v6_infra.py |
 | docker-compose full architecture + healthchecks | PARTIAL | app/worker/postgres/redis/clamav defined; not run in dev env |

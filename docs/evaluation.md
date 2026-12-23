@@ -141,7 +141,7 @@ python scripts/evaluate.py
 The harness prints every failure with its evidence codes, so a scoring
 change can be judged case by case instead of by a single percentage.
 
-## Independent unseen set (v6)
+## Independent unseen set
 
 `data/eval_unseen.json` is a second, independent measurement: 48
 cases (20 phishing / 10 suspicious / 18 benign, Arabic and English)
