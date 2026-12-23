@@ -2,7 +2,7 @@
 
 The core stays dependency-free: OCR runs only when the operator installs
 the ``ocr`` extra (Pillow + pytesseract) and the Tesseract binary with the
-languages they need (for example ``ara+fas+eng``). Without it, callers can
+languages they need (for example ``ara+eng``). Without it, callers can
 pass already-extracted text via ``image_text`` instead.
 """
 
@@ -15,7 +15,7 @@ class OCRUnavailable(RuntimeError):
     """Raised when OCR dependencies or the Tesseract binary are missing."""
 
 
-def extract_text(image_path: str | Path, languages: str = "ara+fas+eng") -> str:
+def extract_text(image_path: str | Path, languages: str = "ara+eng") -> str:
     try:
         import pytesseract
         from PIL import Image

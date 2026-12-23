@@ -235,11 +235,11 @@
     {
       "id": "case-26",
       "label": "phishing",
-      "category": "message_fa",
+      "category": "message_other",
       "request": {
         "text": "فوری: حساب شما مسدود می‌شود. همین حالا وارد شوید و رمز عبور و کد تأیید را وارد کنید"
       },
-      "note": "Persian urgency + credential request"
+      "note": "Urgency + credential request"
     },
     {
       "id": "case-27",
@@ -298,11 +298,11 @@
     {
       "id": "case-33",
       "label": "benign",
-      "category": "message_fa",
+      "category": "message_other",
       "request": {
         "text": "رسید خرید شما صادر شد. برای مشاهده جزئیات به حساب کاربری خود مراجعه کنید."
       },
-      "note": "Persian purchase receipt"
+      "note": "Purchase receipt"
     },
     {
       "id": "case-34",

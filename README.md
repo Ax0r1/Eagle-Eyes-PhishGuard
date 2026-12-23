@@ -87,7 +87,7 @@ python -m app.cli --url "https://paypal-secure-login.example.top/verify" --no-ll
 ## Analyse a screenshot
 
 Pass OCR text you already have, or install the optional OCR extra
-(Pillow + pytesseract + the Tesseract binary with `ara+fas+eng` data):
+(Pillow + pytesseract + the Tesseract binary with `ara+eng` data):
 
 ```bash
 python -m app.cli --image-text "وظيفة كاشير ... chocoalal8876@gmail.com" --no-llm

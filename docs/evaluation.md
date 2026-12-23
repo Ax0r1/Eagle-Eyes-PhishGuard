@@ -64,7 +64,7 @@ Confusion matrix (rows = label, columns = predicted):
 Per-category exact-label accuracy: attachment 6/6, email_auth 5/5,
 gulf_scam_ar 16/16, gulf_scam_en 12/12, hard_negative 20/20,
 job_scam 11/11, legit_url 8/8, message_ar 3/3, message_en 7/7,
-message_fa 2/2, mixed 8/8, smishing 8/8, url_impersonation 14/14,
+message_other 2/2, mixed 8/8, smishing 8/8, url_impersonation 14/14,
 url_tricks 12/12.
 
 ## Calibration story (why the harness exists)

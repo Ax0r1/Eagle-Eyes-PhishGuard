@@ -189,7 +189,7 @@ PAYMENT_WORDS = (
 # link to an unofficial domain and/or a credential/payment request,
 # which is what separates a scam lure from a genuine notification.
 # Phrases include Gulf dialect (الحين، بيتسكر، طردك محجوز) alongside
-# Modern Standard Arabic, English and Persian.
+# Modern Standard Arabic and English.
 SCAM_PATTERNS: tuple[tuple[str, str, int, tuple[str, ...]], ...] = (
     ("delivery_fee_scam", "Delivery / customs fee lure", 25, (
         "parcel is held", "package is held", "held at customs",
@@ -735,7 +735,7 @@ def threat_intel_agent(req: AnalysisRequest,
 
 
 # --------------------------------------------------------------------------- #
-# 6. Job-scam agent (recruitment fraud, incl. Arabic/Persian ads)
+# 6. Job-scam agent (recruitment fraud, incl. Arabic ads)
 # --------------------------------------------------------------------------- #
 FREE_MAIL_DOMAINS = {
     "gmail.com", "yahoo.com", "hotmail.com", "outlook.com",
@@ -768,7 +768,7 @@ def job_scam_agent(req: AnalysisRequest) -> AgentResult:
 
     A personal free-mail address collecting CVs/documents for a company
     job, with no official domain, is the classic signal — common in
-    Arabic/Persian social-media job ads.
+    Arabic social-media job ads.
     """
     evidence: list[Evidence] = []
     text = (
