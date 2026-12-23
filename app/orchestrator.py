@@ -102,6 +102,7 @@ class Orchestrator:
                 f"Subject: {req.subject}" if req.subject else "",
                 f"URL: {req.url}" if req.url else "",
                 req.text or "",
+                req.image_text or "",
             ]))
         )
 

@@ -5,9 +5,11 @@ from app.agents import (
     attachment_agent,
     content_brand_agent,
     email_auth_agent,
+    job_scam_agent,
     url_domain_agent,
 )
 from app.config import ProviderConfig, Settings
+from app.ocr import OCRUnavailable, extract_text
 from app.orchestrator import Orchestrator
 from app.providers import AnthropicAnalyst, OpenAIAnalyst, parse_opinion
 from app.redaction import redact
@@ -155,6 +157,42 @@ class TestProviders(unittest.TestCase):
             AnalysisRequest(url="https://example.com/about"))
         self.assertEqual(report.llm_mode, "no-api")
         self.assertEqual(report.verdict, Verdict.BENIGN)
+
+
+class TestJobScamAndArabic(unittest.TestCase):
+    def test_arabic_job_ad_to_personal_gmail_is_suspicious(self):
+        # Modelled on a real social-media cashier ad: personal Gmail with
+        # random digits collecting CVs, salary, no experience required.
+        req = AnalysisRequest(image_text=(
+            "وظيفة كاشير - رأس الخيمة\n"
+            "الراتب المذكور 6,000 درهم - لا تُشترط الخبرة\n"
+            "السيرة الذاتية PDF إلى chocoalal8876@gmail.com"))
+        result = job_scam_agent(req)
+        self.assertTrue(
+            {"free_mail_recruitment", "random_mail_local_part",
+             "document_request", "salary_no_experience"} <= codes(result))
+        self.assertGreaterEqual(result.score, 50)
+
+    def test_company_domain_job_ad_scores_low(self):
+        req = AnalysisRequest(text=(
+            "Cashier vacancy, salary discussed at interview. "
+            "Apply with your CV to careers@chocolala.example"))
+        result = job_scam_agent(req)
+        self.assertNotIn("free_mail_recruitment", codes(result))
+        self.assertLess(result.score, 35)
+
+    def test_arabic_urgency_and_credential_words(self):
+        req = AnalysisRequest(
+            text="عاجل: سيتم إغلاق حسابك خلال 24 ساعة، أدخل الرمز وكلمة المرور")
+        result = content_brand_agent(req)
+        self.assertTrue({"credential_request", "urgency"} <= codes(result))
+
+    def test_ocr_without_dependencies_fails_clearly(self):
+        try:
+            extract_text("does-not-exist.png")
+        except OCRUnavailable:
+            return  # expected when the ocr extra / tesseract is absent
+        self.fail("OCR should fail clearly without dependencies or a real image")
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ import argparse
 import json
 import sys
 
+from .ocr import OCRUnavailable, extract_text
 from .orchestrator import Orchestrator
 from .schemas import AnalysisRequest
 
@@ -23,16 +24,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--subject")
     parser.add_argument("--sender")
     parser.add_argument("--reply-to")
+    parser.add_argument("--image", help="screenshot to OCR (needs the ocr extra)")
+    parser.add_argument("--image-text", help="text already extracted from a screenshot")
     parser.add_argument("--no-llm", action="store_true",
                         help="deterministic agents only")
     args = parser.parse_args(argv)
 
+    image_text = args.image_text
+    if args.image:
+        try:
+            image_text = extract_text(args.image)
+        except OCRUnavailable as exc:
+            parser.error(str(exc))
+            return 2
+
     text = args.text
-    if not args.url and not text and not sys.stdin.isatty():
+    if not args.url and not text and not image_text and not sys.stdin.isatty():
         text = sys.stdin.read().strip() or None
 
     request = AnalysisRequest(
-        url=args.url, text=text, subject=args.subject,
+        url=args.url, text=text, image_text=image_text, subject=args.subject,
         sender=args.sender, reply_to=args.reply_to,
         use_llm=not args.no_llm,
     )

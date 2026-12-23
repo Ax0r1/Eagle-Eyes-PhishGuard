@@ -15,13 +15,14 @@ app = FastAPI(
     title="Eagle-Eyes-PhishGuard",
     description="Defensive multi-agent anti-phishing analysis. "
                 "Bring your own OpenAI and/or Claude key.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 
 class AnalyseIn(BaseModel):
     url: str | None = None
     text: str | None = None
+    image_text: str | None = None
     subject: str | None = None
     sender: str | None = None
     reply_to: str | None = None

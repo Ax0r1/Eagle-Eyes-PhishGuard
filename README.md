@@ -25,6 +25,7 @@ with **no API key at all** in deterministic mode.
 | Content & Brand | Urgency/threats, credential & OTP requests, unusual payment requests, link-text mismatch, quishing, prompt injection aimed at an AI reviewer |
 | Attachment | Double extensions, executables/scripts, macro documents, protected archives — static metadata only |
 | Threat Intel | Known-bad domain matching; external feed adapters plug in here |
+| Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic/Persian) |
 | Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
 | Consensus & Risk | Deterministic evidence (60%) + LLM opinions (40%); agreement raises confidence, disagreement falls back to the evidence |
 | Reporter | Explainable report with evidence, indicators and a recommended action |
@@ -49,6 +50,17 @@ cannot steer the analyst.
 git clone https://github.com/Ax0r1/Eagle-Eyes-PhishGuard.git
 cd Eagle-Eyes-PhishGuard
 python -m app.cli --url "https://paypal-secure-login.example.top/verify" --no-llm
+```
+
+## Analyse a screenshot
+
+Pass OCR text you already have, or install the optional OCR extra
+(Pillow + pytesseract + the Tesseract binary with `ara+fas+eng` data):
+
+```bash
+python -m app.cli --image-text "وظيفة كاشير ... chocoalal8876@gmail.com" --no-llm
+pip install -e '.[ocr]'
+python -m app.cli --image screenshot.png --no-llm
 ```
 
 ## Configure OpenAI and/or Claude
@@ -123,6 +135,7 @@ ruff check .
 - SSRF-safe optional URL fetching (private-IP blocking, redirect/size/time
   limits, no form submission) — see `docs/architecture.md`
 - `.eml` file ingestion and QR-code decoding from images
+- Bundled OCR in the Docker image
 - Threat-intel feed adapters (URLhaus, PhishTank-style feeds)
 - Screenshot / visual brand-similarity agent
 - Browser extension and SIEM/ticketing exporters (STIX, CSV)

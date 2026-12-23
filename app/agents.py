@@ -22,6 +22,7 @@ AGENT_EMAIL = "email_auth"
 AGENT_CONTENT = "content_brand"
 AGENT_ATTACHMENT = "attachment"
 AGENT_INTEL = "threat_intel"
+AGENT_JOB = "job_scam"
 
 # Brands commonly impersonated. Detection is similarity-based, not a blocklist
 # of real domains: the legitimate domain itself scores nothing.
@@ -60,15 +61,20 @@ CREDENTIAL_WORDS = (
     "password", "otp", "one-time code", "verification code", "sign in",
     "log in", "login", "verify your account", "confirm your identity",
     "رمز عبور", "کد تأیید", "کد تایید", "وارد شوید", "احراز هویت",
+    "كلمة المرور", "رمز التحقق", "تسجيل الدخول", "تأكيد هويتك",
+    "تحقق من حسابك", "أدخل الرمز",
 )
 URGENCY_WORDS = (
     "urgent", "immediately", "within 24 hours", "account suspended",
     "account will be closed", "final warning", "act now", "limited time",
     "فوری", "بلافاصله", "حساب شما مسدود", "آخرین اخطار",
+    "عاجل", "فوراً", "فورا", "سيتم إغلاق حسابك", "تم تعليق حسابك",
+    "آخر تحذير", "خلال 24 ساعة",
 )
 PAYMENT_WORDS = (
     "gift card", "wire transfer", "bitcoin", "crypto payment",
     "pay the fee", "outstanding payment", "کارت هدیه", "واریز کنید",
+    "ادفع الرسوم", "رسوم التسجيل", "تحويل بنكي", "بطاقة هدايا",
 )
 
 URL_RE = re.compile(r"https?://[^\s<>'\")\]]+", re.IGNORECASE)
@@ -79,7 +85,7 @@ def extract_urls(req: AnalysisRequest) -> list[str]:
     urls: list[str] = []
     if req.url:
         urls.append(req.url.strip())
-    for chunk in (req.text or "", req.subject or ""):
+    for chunk in (req.text or "", req.subject or "", req.image_text or ""):
         urls.extend(URL_RE.findall(chunk))
     # De-duplicate, keep order.
     return list(dict.fromkeys(u.rstrip(".,;") for u in urls if u))
@@ -283,7 +289,7 @@ def email_auth_agent(req: AnalysisRequest) -> AgentResult:
 # --------------------------------------------------------------------------- #
 def content_brand_agent(req: AnalysisRequest) -> AgentResult:
     evidence: list[Evidence] = []
-    text = f"{req.subject or ''}\n{req.text or ''}".lower()
+    text = f"{req.subject or ''}\n{req.text or ''}\n{req.image_text or ''}".lower()
     if not text.strip():
         return _finish(AGENT_CONTENT, evidence, ["No message text supplied."])
 
@@ -416,10 +422,104 @@ def threat_intel_agent(req: AnalysisRequest,
     return _finish(AGENT_INTEL, evidence, notes)
 
 
+
+# --------------------------------------------------------------------------- #
+# 6. Job-scam agent (recruitment fraud, incl. Arabic/Persian ads)
+# --------------------------------------------------------------------------- #
+FREE_MAIL_DOMAINS = {
+    "gmail.com", "yahoo.com", "hotmail.com", "outlook.com",
+    "icloud.com", "proton.me", "protonmail.com", "aol.com",
+}
+
+JOB_WORDS = (
+    "job", "hiring", "vacancy", "recruitment", "cashier", "salary",
+    "وظيفة", "وظائف", "توظيف", "شاغر", "راتب", "كاشير", "تقديم",
+    "استخدام", "فرصت شغلی", "حقوق", "صندوق‌دار", "صندوقدار",
+)
+DOCUMENT_WORDS = (
+    "cv", "resume", "passport", "emirates id", "national id",
+    "سيرة ذاتية", "السيرة الذاتية", "جواز السفر", "الهوية",
+    "رزومه", "گذرنامه", "کارت ملی", "شناسنامه",
+)
+NO_EXPERIENCE_WORDS = (
+    "no experience", "no experience required",
+    "لا تُشترط الخبرة", "لا تشترط الخبرة", "بدون خبرة",
+    "بدون سابقه", "بدون تجربه",
+)
+FEE_WORDS = (
+    "registration fee", "processing fee", "pay the fee",
+    "رسوم التسجيل", "ادفع الرسوم", "هزینه ثبت‌نام", "هزینه ثبت نام",
+)
+
+
+def job_scam_agent(req: AnalysisRequest) -> AgentResult:
+    """Flag recruitment fraud patterns.
+
+    A personal free-mail address collecting CVs/documents for a company
+    job, with no official domain, is the classic signal — common in
+    Arabic/Persian social-media job ads.
+    """
+    evidence: list[Evidence] = []
+    text = (
+        f"{req.subject or ''}\n{req.text or ''}\n{req.image_text or ''}"
+    ).lower()
+    if not any(word in text for word in JOB_WORDS):
+        return _finish(AGENT_JOB, evidence, ["No recruitment context found."])
+
+    emails = re.findall(
+        r"([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})", text)
+    if req.sender:
+        emails += re.findall(
+            r"([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})",
+            req.sender.lower())
+
+    for local, domain in emails:
+        if domain in FREE_MAIL_DOMAINS:
+            evidence.append(_ev(
+                AGENT_JOB, "free_mail_recruitment",
+                "Company job applications go to a personal free-mail address",
+                f"{local}@{domain} is not a company domain", 25))
+            digits = sum(ch.isdigit() for ch in local)
+            if digits >= 3:
+                evidence.append(_ev(
+                    AGENT_JOB, "random_mail_local_part",
+                    "Recruitment mailbox name contains random-looking digits",
+                    f"{local}@{domain}", 10))
+
+    documents = [w for w in DOCUMENT_WORDS if w in text]
+    if documents:
+        evidence.append(_ev(
+            AGENT_JOB, "document_request",
+            "Asks applicants to send a CV / identity documents",
+            ", ".join(documents[:4]), 15))
+
+    if any(w in text for w in NO_EXPERIENCE_WORDS) and any(
+            w in text for w in ("salary", "راتب", "حقوق", "درهم", "aed")):
+        evidence.append(_ev(
+            AGENT_JOB, "salary_no_experience",
+            "Advertised salary with no experience required",
+            "Common bait in recruitment scams; verify with the company", 10))
+
+    fees = [w for w in FEE_WORDS if w in text]
+    if fees:
+        evidence.append(_ev(
+            AGENT_JOB, "job_fee_request",
+            "Asks applicants to pay a fee",
+            ", ".join(fees[:3]), 35))
+
+    if ("whatsapp" in text or "واتساب" in text or "telegram" in text) and emails:
+        evidence.append(_ev(
+            AGENT_JOB, "off_platform_recruitment",
+            "Recruitment pushed to chat apps / personal mail",
+            "No official careers page or company domain in the ad", 10))
+
+    return _finish(AGENT_JOB, evidence, [])
+
 DETERMINISTIC_AGENTS = (
     url_domain_agent,
     email_auth_agent,
     content_brand_agent,
     attachment_agent,
     threat_intel_agent,
+    job_scam_agent,
 )

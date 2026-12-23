@@ -58,6 +58,7 @@ class AnalysisRequest:
 
     url: str | None = None
     text: str | None = None
+    image_text: str | None = None  # OCR text extracted from a screenshot
     subject: str | None = None
     sender: str | None = None
     reply_to: str | None = None
@@ -72,9 +73,13 @@ class AnalysisRequest:
         return cls(**{k: v for k, v in data.items() if k in allowed})
 
     def validate(self) -> None:
-        if not any([self.url, self.text, self.email_headers, self.attachments]):
+        if not any(
+            [self.url, self.text, self.image_text,
+             self.email_headers, self.attachments]
+        ):
             raise ValueError(
-                "Provide at least one of: url, text, email_headers, attachments"
+                "Provide at least one of: url, text, image_text, "
+                "email_headers, attachments"
             )
         if self.url and len(self.url) > 4096:
             raise ValueError("url is too long")
