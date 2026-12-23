@@ -21,7 +21,7 @@
   <div class="statusbar glass" role="status">
     <span class="sb-item"><span class="dot dot-live"></span><span data-i18n="sysOnline">SYSTEM ONLINE</span></span>
     <span class="sb-sep"></span>
-    <span class="sb-item mono ver-badge">v4.0 PLATFORM</span>
+    <span class="sb-item mono ver-badge">v5.0 PLATFORM</span>
     <span class="sb-sep"></span>
     <span class="sb-item mono" id="uaeClock">--:--:-- GST</span>
     <span class="sb-sep"></span>
@@ -36,16 +36,16 @@
     <p class="hero-kicker mono"><span class="amber">▸</span> <span data-i18n="kicker">UAE · ARABIC-FIRST · EXPLAINABLE · LOCAL-FIRST</span></p>
     <h1 class="hero-title">Eagle-Eyes <span class="gold">PhishGuard</span></h1>
     <p class="hero-ar" lang="ar" dir="rtl">عين الصقر — حارس التصيّد</p>
-    <p class="hero-sub" data-i18n="heroSub">Paste a suspicious link or message. Sixteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.</p>
+    <p class="hero-sub" data-i18n="heroSub">Paste a suspicious link or message. Eighteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.</p>
     <div class="hero-cta">
       <a class="btn btn-gold" href="#console" data-i18n="cta">OPEN ANALYSER CONSOLE</a>
       <a class="btn btn-ghost" href="https://github.com/Ax0r1/Eagle-Eyes-PhishGuard" target="_blank" rel="noopener" data-i18n="github">FULL VERSION ON GITHUB</a>
     </div>
     <div class="hero-stats glass">
       <div class="hstat"><b class="counter" data-target="132">132</b><span data-i18n="statCases">labelled evaluation cases</span></div>
-      <div class="hstat"><b class="counter" data-target="16">16</b><span data-i18n="statAgents">specialist agents</span></div>
+      <div class="hstat"><b class="counter" data-target="18">18</b><span data-i18n="statAgents">specialist agents</span></div>
       <div class="hstat"><b class="counter" data-target="11">11</b><span data-i18n="statFamilies">Gulf scam families</span></div>
-      <div class="hstat"><b class="counter" data-target="127">127</b><span data-i18n="statTests">automated tests · CI green</span></div>
+      <div class="hstat"><b class="counter" data-target="163">163</b><span data-i18n="statTests">automated tests · CI green</span></div>
       <div class="hstat"><b>0</b><span data-i18n="statFp">false positives on evaluation set</span></div>
     </div>
   </div>
@@ -159,7 +159,7 @@
     <div class="panel">
       <div class="panel-head"><span class="panel-id mono">SOC-02</span>
         <h2 data-i18n="agentsTitle">Agent Fleet</h2>
-        <span class="panel-live mono">16/16 ONLINE</span></div>
+        <span class="panel-live mono">18/18 ONLINE</span></div>
       <ul class="agents" id="agentGrid"></ul>
     </div>
 
@@ -192,28 +192,28 @@
     <div class="features">
       <article class="feat"><span class="feat-ico">🛡</span><h3 data-i18n="f1t">Deep-Scan Sandbox</h3>
         <p data-i18n="f1">SSRF-safe page inspection: credential, OTP and card forms, cross-host form posts and hidden redirects — no JavaScript execution, no form submission, ever.</p></article>
-      <article class="feat"><span class="feat-ico">🤖</span><h3 data-i18n="f2t">Dual-LLM Consensus</h3>
-        <p data-i18n="f2">OpenAI and Claude review redacted evidence independently, in parallel. Deterministic agents anchor the verdict, so no single model can silently flip a decision.</p></article>
+      <article class="feat"><span class="feat-ico">✉️</span><h3 data-i18n="f2t">Email Authentication SPF/DKIM/DMARC</h3>
+        <p data-i18n="f2">Full MIME parsing with SPF, DKIM body-hash and DMARC alignment analysis — sender spoofing exposed with evidence, not guesswork.</p></article>
       <article class="feat"><span class="feat-ico">🇦🇪</span><h3 data-i18n="f3t">Gulf Scam Patterns</h3>
         <p data-i18n="f3">Salik fines, delivery fees, bank freeze, UAE PASS expiry, telecom points, job and task scams — in Arabic, Gulf dialect and English.</p></article>
-      <article class="feat"><span class="feat-ico">🌐</span><h3 data-i18n="f4t">Domain Intelligence</h3>
-        <p data-i18n="f4">DNS, TLS and RDAP domain-age checks with SSRF protections, plus threat-intel feed import in URLhaus-style formats.</p></article>
-      <article class="feat"><span class="feat-ico">🧾</span><h3 data-i18n="f5t">Cases &amp; SOC Export</h3>
-        <p data-i18n="f5">Server case history with statistics, bilingual HTML reports, STIX 2.1 bundles and evidence CSV for security teams.</p></article>
-      <article class="feat"><span class="feat-ico">🧩</span><h3 data-i18n="f6t">Chrome Extension</h3>
-        <p data-i18n="f6">Bilingual in-page warning banner before credentials are typed, with an offline heuristic fallback when the local API is down.</p></article>
+      <article class="feat"><span class="feat-ico">📡</span><h3 data-i18n="f4t">Threat Intelligence Layer</h3>
+        <p data-i18n="f4">Unified indicator ingestion with dedupe, expiry, provenance and reputation history, plus URLhaus, PhishTank, Safe Browsing and VirusTotal adapters.</p></article>
+      <article class="feat"><span class="feat-ico">🔗</span><h3 data-i18n="f5t">STIX/TAXII + SIEM/SOAR</h3>
+        <p data-i18n="f5">STIX 2.1 bundles and TAXII client, signed webhooks, Splunk HEC, Elastic and CEF export — indicators flow into your security stack.</p></article>
+      <article class="feat"><span class="feat-ico">👁</span><h3 data-i18n="f6t">Visual Brand Detection</h3>
+        <p data-i18n="f6">Screenshot OCR, perceptual hashing and brand colour matching catch fake bank and police login screens that text rules miss.</p></article>
       <article class="feat"><span class="feat-ico">🕸</span><h3 data-i18n="f7t">Threat Graph &amp; Campaigns</h3>
         <p data-i18n="f7">Cases link into a threat graph of domains, IPs, phones, hashes and brands, clustering shared infrastructure into campaigns — shared indicators, never assumed shared attackers.</p></article>
       <article class="feat"><span class="feat-ico">🏢</span><h3 data-i18n="f8t">BEC &amp; Invoice Fraud</h3>
         <p data-i18n="f8">CEO impersonation, urgent wire requests, bank-detail changes and invoice redirection, with checksum-validated IBAN detection reported redacted only.</p></article>
-      <article class="feat"><span class="feat-ico">📦</span><h3 data-i18n="f9t">Attachment &amp; Archive Intel</h3>
-        <p data-i18n="f9">Magic-byte type checks, disguised executables, macro documents and ZIP listing with zip-bomb guards — inspected statically, never executed or extracted.</p></article>
-      <article class="feat"><span class="feat-ico">🔐</span><h3 data-i18n="f10t">Enterprise API Security</h3>
-        <p data-i18n="f10">API keys with viewer, analyst and admin roles, rate limiting, security headers and a tamper-evident hash-chained audit log.</p></article>
-      <article class="feat"><span class="feat-ico">📡</span><h3 data-i18n="f11t">Threat Intel Integrations</h3>
-        <p data-i18n="f11">URLhaus, PhishTank, Google Safe Browsing and VirusTotal adapters with honest configured or unconfigured status — never faked results.</p></article>
-      <article class="feat"><span class="feat-ico">🔁</span><h3 data-i18n="f12t">Analyst Feedback Loop</h3>
-        <p data-i18n="f12">Analysts label cases phishing or benign; precision, recall and F1 are measured on that feedback to keep detection honest.</p></article>
+      <article class="feat"><span class="feat-ico">🦠</span><h3 data-i18n="f9t">ClamAV/YARA Sandbox</h3>
+        <p data-i18n="f9">Attachment scanning with ClamAV and YARA rules inside an isolated, resource-limited sandbox — samples are never executed.</p></article>
+      <article class="feat"><span class="feat-ico">🏛</span><h3 data-i18n="f10t">Multi-Tenant RBAC</h3>
+        <p data-i18n="f10">Organization isolation with viewer, analyst and admin roles, API keys, rate limiting and a tamper-evident audit log.</p></article>
+      <article class="feat"><span class="feat-ico">🚨</span><h3 data-i18n="f11t">SOC Incident Management</h3>
+        <p data-i18n="f11">Incident workflow with assignment, escalation, SLA timers and an append-only evidence timeline for every case.</p></article>
+      <article class="feat"><span class="feat-ico">📈</span><h3 data-i18n="f12t">Monitoring & Backup</h3>
+        <p data-i18n="f12">Prometheus metrics, deep health checks, structured logs and checksum-verified backup and restore.</p></article>
     </div>
   </section>
 
