@@ -1,0 +1,137 @@
+# Eagle-Eyes-PhishGuard
+
+A local-first, multi-agent **defensive anti-phishing** analyser. It inspects
+URLs, messages, email metadata and attachment metadata, explains every
+signal it finds, and returns a risk score with a recommended action:
+`allow`, `warn`, `quarantine` or `report`.
+
+Bring your own key: it works with an **OpenAI / ChatGPT-compatible
+endpoint**, with **Claude (Anthropic)**, with **both at the same time**, or
+with **no API key at all** in deterministic mode.
+
+> Eagle-Eyes-PhishGuard is a defensive tool for analysing suspicious
+> content you have received or are authorised to review. It never sends
+> phishing messages, never submits credentials, and never executes
+> attachments.
+
+## Agents
+
+| Agent | Role |
+| --- | --- |
+| Orchestrator | Runs agents, reconciles opinions, owns the final verdict |
+| Ingestion & Privacy | Normalises input; redacts secrets/PII before any LLM call |
+| URL & Domain | Brand impersonation, typosquats, homograph/punycode, shorteners, IP hosts, `@`-hidden hosts, risky TLDs |
+| Email Authentication | SPF/DKIM/DMARC results, From/Reply-To/Return-Path mismatch, display-name spoofing |
+| Content & Brand | Urgency/threats, credential & OTP requests, unusual payment requests, link-text mismatch, quishing, prompt injection aimed at an AI reviewer |
+| Attachment | Double extensions, executables/scripts, macro documents, protected archives — static metadata only |
+| Threat Intel | Known-bad domain matching; external feed adapters plug in here |
+| Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
+| Consensus & Risk | Deterministic evidence (60%) + LLM opinions (40%); agreement raises confidence, disagreement falls back to the evidence |
+| Reporter | Explainable report with evidence, indicators and a recommended action |
+
+The LLM is never the sole decision-maker, and suspicious content is always
+framed as untrusted data so prompt injection inside a phishing message
+cannot steer the analyst.
+
+## LLM modes
+
+| `PHISHGUARD_LLM_MODE` | Behaviour |
+| --- | --- |
+| `auto` (default) | Both keys → parallel consensus; one key → that provider; none → deterministic no-API mode |
+| `parallel` | Run every configured provider at once and reconcile |
+| `fallback` | Try providers in order until one answers |
+| `openai` / `claude` | Force a single provider |
+| `off` | Deterministic agents only |
+
+## Quick start (CLI, no key required)
+
+```bash
+git clone https://github.com/Ax0r1/Eagle-Eyes-PhishGuard.git
+cd Eagle-Eyes-PhishGuard
+python -m app.cli --url "https://paypal-secure-login.example.top/verify" --no-llm
+```
+
+## Configure OpenAI and/or Claude
+
+Copy the example file and edit it locally. `.env` is git-ignored; never
+commit a real key.
+
+```bash
+cp .env.example .env
+```
+
+```env
+# Either, or both:
+OPENAI_API_KEY=
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_MODEL=
+
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=
+
+PHISHGUARD_LLM_MODE=auto
+```
+
+`OPENAI_BASE_URL` may point at any OpenAI-compatible endpoint, including a
+local model server. Only redacted evidence is sent to a provider.
+
+## Run the API
+
+```bash
+pip install -e '.[api]'
+uvicorn app.main:app --reload
+```
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/analyze \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "url": "https://paypal-secure-login.example.top/verify",
+    "text": "URGENT: your account will be closed. Verify your account and send the OTP.",
+    "sender": "PayPal Support <alert@random-domain.example>",
+    "reply_to": "help@other.example"
+  }'
+```
+
+Check which providers are configured (never returns key material):
+
+```bash
+curl http://127.0.0.1:8000/v1/providers/status
+```
+
+## Docker
+
+```bash
+docker build -t eagle-eyes-phishguard .
+docker run --rm -p 8000:8000 --env-file .env eagle-eyes-phishguard
+```
+
+## Development
+
+The core has **zero runtime dependencies** (Python 3.11+ standard library);
+FastAPI is only needed for the HTTP API.
+
+```bash
+python -m unittest discover -s tests -v
+pip install -e '.[dev]'   # pytest + ruff
+pytest
+ruff check .
+```
+
+## Roadmap
+
+- SSRF-safe optional URL fetching (private-IP blocking, redirect/size/time
+  limits, no form submission) — see `docs/architecture.md`
+- `.eml` file ingestion and QR-code decoding from images
+- Threat-intel feed adapters (URLhaus, PhishTank-style feeds)
+- Screenshot / visual brand-similarity agent
+- Browser extension and SIEM/ticketing exporters (STIX, CSV)
+
+## Security
+
+See [SECURITY.md](SECURITY.md). Never include live credentials, personal
+data, or real phishing payloads with victim data in issues or examples.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

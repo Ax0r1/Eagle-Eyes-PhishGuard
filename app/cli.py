@@ -1,0 +1,49 @@
+"""Command-line interface: no server or API key required.
+
+Examples:
+    phishguard --url "https://paypa1-secure.example/login"
+    phishguard --text "URGENT: verify your account ..." --no-llm
+    echo "suspicious message" | phishguard
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from .orchestrator import Orchestrator
+from .schemas import AnalysisRequest
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="phishguard")
+    parser.add_argument("--url")
+    parser.add_argument("--text")
+    parser.add_argument("--subject")
+    parser.add_argument("--sender")
+    parser.add_argument("--reply-to")
+    parser.add_argument("--no-llm", action="store_true",
+                        help="deterministic agents only")
+    args = parser.parse_args(argv)
+
+    text = args.text
+    if not args.url and not text and not sys.stdin.isatty():
+        text = sys.stdin.read().strip() or None
+
+    request = AnalysisRequest(
+        url=args.url, text=text, subject=args.subject,
+        sender=args.sender, reply_to=args.reply_to,
+        use_llm=not args.no_llm,
+    )
+    try:
+        report = Orchestrator().analyse(request)
+    except ValueError as exc:
+        parser.error(str(exc))
+        return 2
+    print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
+    return 0 if report.verdict.value == "benign" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
