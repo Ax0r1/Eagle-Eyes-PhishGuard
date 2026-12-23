@@ -1,0 +1,37 @@
+{
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Eagle-Eyes PhishGuard"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "content.js"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "description": "Bilingual (Arabic/English) anti-phishing check for the current tab, backed by your local Eagle-Eyes-PhishGuard API with an offline fallback.",
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "manifest_version": 3,
+  "name": "Eagle-Eyes PhishGuard",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "version": "1.0.0"
+}

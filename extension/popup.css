@@ -1,0 +1,97 @@
+* { box-sizing: border-box; }
+
+body {
+  width: 340px;
+  margin: 0;
+  padding: 14px 16px 16px;
+  font: 14px/1.5 system-ui, "Segoe UI", Tahoma, sans-serif;
+  color: #1b1b1f;
+  background: #fff;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+h1 { font-size: 16px; margin: 0; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid #c4c4cc;
+  border-radius: 8px;
+  background: #f4f4f7;
+  padding: 5px 12px;
+}
+
+button:hover { background: #e9e9ef; }
+
+.url {
+  word-break: break-all;
+  color: #55555f;
+  font-size: 12px;
+  margin: 8px 0;
+}
+
+#verdict-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+#verdict { font-size: 20px; font-weight: 700; }
+#verdict.phishing { color: #b3261e; }
+#verdict.suspicious { color: #b26a00; }
+#verdict.benign { color: #1e7d32; }
+#verdict.unknown { color: #55555f; }
+
+#score { font-size: 15px; color: #33333a; }
+
+#score-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: #e9e9ef;
+  overflow: hidden;
+  margin: 6px 0;
+}
+
+#score-fill { height: 100%; width: 0; transition: width .3s ease; }
+#score-fill.phishing { background: #b3261e; }
+#score-fill.suspicious { background: #e08a00; }
+#score-fill.benign { background: #2e9e44; }
+#score-fill.unknown { background: #9a9aa5; }
+
+.mode { font-size: 12px; font-weight: 600; color: #55555f; margin: 4px 0; }
+.mode.offline { color: #b26a00; }
+
+#summary { margin: 6px 0; }
+
+#evidence { margin: 6px 0; padding-inline-start: 18px; }
+#evidence li { margin: 3px 0; }
+#evidence .points { color: #b3261e; font-weight: 600; }
+#evidence .detail { color: #55555f; font-size: 12px; display: block; }
+
+.action { font-weight: 600; margin: 8px 0 0; }
+
+#recheck { width: 100%; margin-top: 12px; padding: 8px; }
+
+details { margin-top: 14px; border-top: 1px solid #e3e3e9; padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+
+.row { display: flex; gap: 8px; margin-top: 6px; }
+
+input[type="url"] {
+  flex: 1;
+  font: inherit;
+  padding: 5px 8px;
+  border: 1px solid #c4c4cc;
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.hint { font-size: 12px; color: #55555f; }
+
+[dir="rtl"] body { text-align: right; }

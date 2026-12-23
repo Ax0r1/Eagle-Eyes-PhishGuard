@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eagle-Eyes-PhishGuard</title>
+<meta name="description" content="Defensive multi-agent anti-phishing analysis dashboard.">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#analyser" data-i18n="skip">Skip to analyser</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48" role="img" aria-hidden="true" focusable="false">
+        <path d="M24 4 8 10v12c0 10 6.8 17.4 16 22 9.2-4.6 16-12 16-22V10L24 4z" fill="none" stroke="currentColor" stroke-width="2.5"/>
+        <circle cx="24" cy="22" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/>
+        <circle cx="24" cy="22" r="2.6" fill="currentColor"/>
+        <path d="M10 22c4-5 8.5-7.5 14-7.5S34 17 38 22c-4 5-8.5 7.5-14 7.5S14 27 10 22z" fill="none" stroke="currentColor" stroke-width="2"/>
+      </svg>
+    </span>
+    <div>
+      <h1>Eagle-Eyes-PhishGuard</h1>
+      <p data-i18n="tagline">Defensive multi-agent anti-phishing analysis</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span id="provider-status" class="pill" role="status" aria-live="polite"></span>
+    <button id="lang-toggle" type="button" class="btn btn-ghost" aria-label="Switch language / تبديل اللغة">
+      <span lang="ar">العربية</span><span aria-hidden="true"> / </span><span lang="en">English</span>
+    </button>
+  </div>
+</header>
+
+<main class="layout">
+  <section id="analyser" class="panel input-panel" aria-labelledby="input-heading">
+    <h2 id="input-heading" data-i18n="inputHeading">Analyse suspicious content</h2>
+    <p class="hint" data-i18n="inputHint">Paste a link, message, screenshot text or email details. Nothing is fetched or executed; suspicious content is only inspected.</p>
+
+    <div class="samples" role="group" aria-labelledby="samples-label">
+      <span id="samples-label" data-i18n="samples">Try a sample:</span>
+      <button type="button" class="btn btn-chip" data-sample="phishing" data-i18n="samplePhishing">Phishing link</button>
+      <button type="button" class="btn btn-chip" data-sample="benign" data-i18n="sampleBenign">Legitimate message</button>
+      <button type="button" class="btn btn-chip" data-sample="jobscam" data-i18n="sampleJob">Arabic job-scam ad</button>
+    </div>
+
+    <form id="analyse-form" novalidate>
+      <div class="field">
+        <label for="url" data-i18n="urlLabel">Suspicious URL</label>
+        <input id="url" name="url" type="url" inputmode="url" autocomplete="off"
+               spellcheck="false" dir="ltr" placeholder="https://example.top/verify">
+      </div>
+
+      <div class="field">
+        <label for="text" data-i18n="textLabel">Message text</label>
+        <textarea id="text" name="text" rows="5"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="image-text" data-i18n="imageTextLabel">Screenshot OCR text</label>
+        <textarea id="image-text" name="image_text" rows="4"></textarea>
+        <p class="hint" data-i18n="imageTextHint">Text extracted from a screenshot (for example a social-media ad).</p>
+      </div>
+
+      <fieldset class="email-fields">
+        <legend data-i18n="emailLegend">Email details (optional)</legend>
+        <div class="grid-2">
+          <div class="field">
+            <label for="sender" data-i18n="senderLabel">Sender (From)</label>
+            <input id="sender" name="sender" type="text" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="reply-to" data-i18n="replyToLabel">Reply-To</label>
+            <input id="reply-to" name="reply_to" type="text" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <div class="field">
+          <label for="subject" data-i18n="subjectLabel">Subject</label>
+          <input id="subject" name="subject" type="text" autocomplete="off">
+        </div>
+      </fieldset>
+
+      <div class="options">
+        <label class="switch-row" for="use-llm">
+          <input id="use-llm" type="checkbox" checked>
+          <span>
+            <strong data-i18n="useLlm">AI analysts (OpenAI / Claude)</strong>
+            <small data-i18n="useLlmHint">Use configured providers in parallel consensus. Only redacted evidence is sent.</small>
+          </span>
+        </label>
+        <label class="switch-row" for="network-checks">
+          <input id="network-checks" type="checkbox">
+          <span>
+            <strong data-i18n="networkChecks">Network checks</strong>
+            <small data-i18n="networkChecksHint">Domain age, DNS and TLS lookups for the submitted URL.</small>
+          </span>
+        </label>
+      </div>
+
+      <p id="form-error" class="error" role="alert" hidden></p>
+
+      <div class="form-actions">
+        <button id="analyse-btn" type="submit" class="btn btn-primary" data-i18n="analyse">Analyse</button>
+        <button id="clear-btn" type="button" class="btn btn-ghost" data-i18n="clearForm">Clear form</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel results-panel" aria-labelledby="results-heading">
+    <div class="results-head">
+      <h2 id="results-heading" data-i18n="resultsHeading">Report</h2>
+      <div class="results-actions">
+        <button id="download-btn" type="button" class="btn btn-ghost" data-i18n="download" disabled>Download JSON</button>
+        <button id="print-btn" type="button" class="btn btn-ghost" data-i18n="print" disabled>Print report</button>
+      </div>
+    </div>
+    <div id="results" aria-live="polite">
+      <p class="empty" data-i18n="emptyResults">No analysis yet. Submit content or load a sample to see the verdict, evidence and per-agent breakdown here.</p>
+    </div>
+  </section>
+
+  <section class="panel history-panel" aria-labelledby="history-heading">
+    <div class="results-head">
+      <h2 id="history-heading" data-i18n="historyHeading">History</h2>
+      <button id="clear-history-btn" type="button" class="btn btn-ghost" data-i18n="clearHistory">Clear history</button>
+    </div>
+    <p class="hint" data-i18n="historyHint">Stored only in this browser (localStorage).</p>
+    <ul id="history-list" class="history-list"></ul>
+    <p id="history-empty" class="empty" data-i18n="historyEmpty">No past analyses.</p>
+  </section>
+</main>
+
+<footer class="footer">
+  <p data-i18n="footer">Defensive analysis only: this tool never sends phishing, never submits credentials and never executes attachments.</p>
+</footer>
+
+<script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -12,6 +12,7 @@ import argparse
 import json
 import sys
 
+from .eml_parser import parse_eml_file
 from .ocr import OCRUnavailable, extract_text
 from .orchestrator import Orchestrator
 from .schemas import AnalysisRequest
@@ -26,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reply-to")
     parser.add_argument("--image", help="screenshot to OCR (needs the ocr extra)")
     parser.add_argument("--image-text", help="text already extracted from a screenshot")
+    parser.add_argument("--eml", help="analyse a saved .eml email file")
+    parser.add_argument("--network-checks", action="store_true",
+                        help="opt-in DNS/TLS/domain-age checks (no page fetch)")
     parser.add_argument("--no-llm", action="store_true",
                         help="deterministic agents only")
     args = parser.parse_args(argv)
@@ -39,14 +43,19 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     text = args.text
-    if not args.url and not text and not image_text and not sys.stdin.isatty():
+    if not args.eml and not args.url and not text and not image_text and not sys.stdin.isatty():
         text = sys.stdin.read().strip() or None
 
-    request = AnalysisRequest(
-        url=args.url, text=text, image_text=image_text, subject=args.subject,
-        sender=args.sender, reply_to=args.reply_to,
-        use_llm=not args.no_llm,
-    )
+    if args.eml:
+        request = parse_eml_file(args.eml)
+        request.use_llm = not args.no_llm
+        request.network_checks = args.network_checks
+    else:
+        request = AnalysisRequest(
+            url=args.url, text=text, image_text=image_text, subject=args.subject,
+            sender=args.sender, reply_to=args.reply_to,
+            use_llm=not args.no_llm, network_checks=args.network_checks,
+        )
     try:
         report = Orchestrator().analyse(request)
     except ValueError as exc:

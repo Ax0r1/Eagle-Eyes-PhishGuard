@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <title>Eagle-Eyes PhishGuard</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>🦅 <span data-i18n="title">Eagle-Eyes PhishGuard</span></h1>
+    <button id="lang-toggle" type="button" title="العربية / English">عربي</button>
+  </header>
+
+  <p id="tab-url" class="url" dir="ltr"></p>
+
+  <section id="result" aria-live="polite">
+    <p id="status" data-i18n="checking">Checking this tab…</p>
+    <div id="verdict-row" hidden>
+      <span id="verdict"></span>
+      <span id="score"></span>
+    </div>
+    <div id="score-bar" hidden><div id="score-fill"></div></div>
+    <p id="mode" class="mode"></p>
+    <p id="summary"></p>
+    <ul id="evidence"></ul>
+    <p id="action" class="action"></p>
+  </section>
+
+  <button id="recheck" type="button" data-i18n="recheck">Check again</button>
+
+  <details>
+    <summary data-i18n="settings">Settings</summary>
+    <label for="api-base" data-i18n="apiBase">Local API base URL</label>
+    <div class="row">
+      <input id="api-base" type="url" dir="ltr" placeholder="http://127.0.0.1:8000">
+      <button id="save-api" type="button" data-i18n="save">Save</button>
+    </div>
+    <p class="hint" data-i18n="apiHint">
+      Run the Eagle-Eyes-PhishGuard API locally for full multi-agent
+      analysis. Without it, the extension falls back to offline checks.
+    </p>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>

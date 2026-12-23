@@ -9,6 +9,13 @@ Bring your own key: it works with an **OpenAI / ChatGPT-compatible
 endpoint**, with **Claude (Anthropic)**, with **both at the same time**, or
 with **no API key at all** in deterministic mode.
 
+Built Arabic-first for the UAE fraud landscape — local bank, telecom,
+delivery and government impersonation, Arabic/Persian/English lures and
+recruitment scams — with a bilingual (Arabic RTL / English) web
+dashboard, a Chrome extension, domain intelligence and an honest,
+reproducible evaluation harness (88.9% exact-label accuracy, zero false
+positives on the labelled case set; see `docs/evaluation.md`).
+
 > Eagle-Eyes-PhishGuard is a defensive tool for analysing suspicious
 > content you have received or are authorised to review. It never sends
 > phishing messages, never submits credentials, and never executes
@@ -25,6 +32,7 @@ with **no API key at all** in deterministic mode.
 | Content & Brand | Urgency/threats, credential & OTP requests, unusual payment requests, link-text mismatch, quishing, prompt injection aimed at an AI reviewer |
 | Attachment | Double extensions, executables/scripts, macro documents, protected archives — static metadata only |
 | Threat Intel | Known-bad domain matching; external feed adapters plug in here |
+| Domain Intel | Opt-in DNS, TLS certificate and domain-age (RDAP) checks with SSRF protections; never fetches the suspicious page |
 | Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic/Persian) |
 | Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
 | Consensus & Risk | Deterministic evidence (60%) + LLM opinions (40%); agreement raises confidence, disagreement falls back to the evidence |
@@ -44,6 +52,29 @@ cannot steer the analyst.
 | `openai` / `claude` | Force a single provider |
 | `off` | Deterministic agents only |
 
+## Quick start (dashboard)
+
+```bash
+pip install -e '.[api]'
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+# open http://127.0.0.1:8000 — Arabic/English dashboard with history,
+# downloadable reports and sample cases
+```
+
+Or with Docker: `docker compose up --build`.
+
+## Chrome extension
+
+`extension/` contains a Manifest V3 extension that warns on suspicious
+sites (offline heuristics, upgraded by the local API when running).
+See `extension/README.md` for load-unpacked install steps.
+
+## Evaluate it yourself
+
+```bash
+python scripts/evaluate.py   # 54 labelled cases, confusion matrix, F1
+```
+
 ## Quick start (CLI, no key required)
 
 ```bash
@@ -61,6 +92,7 @@ Pass OCR text you already have, or install the optional OCR extra
 python -m app.cli --image-text "وظيفة كاشير ... chocoalal8876@gmail.com" --no-llm
 pip install -e '.[ocr]'
 python -m app.cli --image screenshot.png --no-llm
+python -m app.cli --eml suspicious.eml --no-llm --network-checks
 ```
 
 ## Configure OpenAI and/or Claude
@@ -134,11 +166,12 @@ ruff check .
 
 - SSRF-safe optional URL fetching (private-IP blocking, redirect/size/time
   limits, no form submission) — see `docs/architecture.md`
-- `.eml` file ingestion and QR-code decoding from images
+- QR-code decoding from images
 - Bundled OCR in the Docker image
 - Threat-intel feed adapters (URLhaus, PhishTank-style feeds)
 - Screenshot / visual brand-similarity agent
-- Browser extension and SIEM/ticketing exporters (STIX, CSV)
+- SIEM/ticketing exporters (STIX, CSV)
+- Larger redacted UAE lure corpus for evaluation
 
 ## Security
 

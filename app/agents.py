@@ -15,6 +15,7 @@ import unicodedata
 from difflib import SequenceMatcher
 from urllib.parse import unquote, urlparse
 
+from . import domain_intel
 from .schemas import AgentResult, AnalysisRequest, Evidence
 
 AGENT_URL = "url_domain"
@@ -23,29 +24,94 @@ AGENT_CONTENT = "content_brand"
 AGENT_ATTACHMENT = "attachment"
 AGENT_INTEL = "threat_intel"
 AGENT_JOB = "job_scam"
+AGENT_DOMAIN = "domain_intel"
 
-# Brands commonly impersonated. Detection is similarity-based, not a blocklist
-# of real domains: the legitimate domain itself scores nothing.
-BRANDS: dict[str, str] = {
-    "paypal": "paypal.com",
-    "microsoft": "microsoft.com",
-    "apple": "apple.com",
-    "google": "google.com",
-    "amazon": "amazon.com",
-    "netflix": "netflix.com",
-    "facebook": "facebook.com",
-    "instagram": "instagram.com",
-    "whatsapp": "whatsapp.com",
-    "telegram": "telegram.org",
-    "binance": "binance.com",
-    "coinbase": "coinbase.com",
-    "chase": "chase.com",
-    "bankofamerica": "bankofamerica.com",
-    "wellsfargo": "wellsfargo.com",
-    "dhl": "dhl.com",
-    "fedex": "fedex.com",
-    "ups": "ups.com",
+# Brands commonly impersonated, mapped to their real domain(s). Detection is
+# similarity-based, not a blocklist: a brand's legitimate domain (or any
+# subdomain of it) scores nothing, while the brand name on an unrelated
+# domain is flagged. UAE brands are first-class: local bank / telecom /
+# government impersonation is the dominant fraud pattern for UAE residents.
+BRANDS: dict[str, tuple[str, ...]] = {
+    # Global
+    "paypal": ("paypal.com",),
+    "microsoft": ("microsoft.com",),
+    "apple": ("apple.com",),
+    "google": ("google.com",),
+    "amazon": ("amazon.com", "amazon.ae"),
+    "netflix": ("netflix.com",),
+    "facebook": ("facebook.com",),
+    "instagram": ("instagram.com",),
+    "whatsapp": ("whatsapp.com",),
+    "telegram": ("telegram.org",),
+    "binance": ("binance.com",),
+    "coinbase": ("coinbase.com",),
+    "chase": ("chase.com",),
+    "bankofamerica": ("bankofamerica.com",),
+    "wellsfargo": ("wellsfargo.com",),
+    "dhl": ("dhl.com",),
+    "fedex": ("fedex.com",),
+    "ups": ("ups.com",),
+    # UAE banks & finance
+    "emiratesnbd": ("emiratesnbd.com",),
+    "bankfab": ("bankfab.com",),
+    "firstabudhabibank": ("bankfab.com",),
+    "adcb": ("adcb.com",),
+    "mashreq": ("mashreqbank.com", "mashreq.com"),
+    "mashreqbank": ("mashreqbank.com", "mashreq.com"),
+    # UAE telecom, utilities, transport & post
+    "emiratespost": ("emiratespost.ae",),
+    "etisalat": ("etisalat.ae", "eand.com"),
+    "eand": ("eand.com", "etisalat.ae"),
+    "du": ("du.ae",),
+    "dewa": ("dewa.gov.ae",),
+    "salik": ("salik.ae",),
+    "darb": ("darb.itc.gov.ae", "itc.gov.ae"),
+    "rta": ("rta.ae",),
+    # UAE government & police
+    "uaegov": ("u.ae", "gov.ae"),
+    "abudhabipolice": ("adpolice.gov.ae",),
+    "adpolice": ("adpolice.gov.ae",),
+    "dubaipolice": ("dubaipolice.gov.ae",),
+    # UAE airlines & retail
+    "emirates": ("emirates.com",),
+    "flydubai": ("flydubai.com",),
+    "airarabia": ("airarabia.com",),
+    "noon": ("noon.com",),
+    "uaepass": ("uaepass.ae",),
+    "aramex": ("aramex.com",),
 }
+
+# Display-name / message-text aliases (incl. Arabic) -> BRANDS key, so a
+# sender calling itself "شرطة أبوظبي" or "Emirates NBD" from a random domain
+# is caught even though the domain token never appears in the text.
+BRAND_ALIASES: dict[str, str] = {
+    "emirates nbd": "emiratesnbd",
+    "first abu dhabi bank": "bankfab",
+    "abu dhabi commercial bank": "adcb",
+    "mashreq bank": "mashreq",
+    "emirates post": "emiratespost",
+    "abu dhabi police": "abudhabipolice",
+    "dubai police": "dubaipolice",
+    "emirates airline": "emirates",
+    "air arabia": "airarabia",
+    "بنك الإمارات دبي الوطني": "emiratesnbd",
+    "بنك أبوظبي الأول": "bankfab",
+    "بنك أبوظبي التجاري": "adcb",
+    "بنك المشرق": "mashreq",
+    "بريد الإمارات": "emiratespost",
+    "اتصالات": "etisalat",
+    "هيئة كهرباء ومياه دبي": "dewa",
+    "سالك": "salik",
+    "شرطة أبوظبي": "abudhabipolice",
+    "شرطة دبي": "dubaipolice",
+    "طيران الإمارات": "emirates",
+    "فلاي دبي": "flydubai",
+    "العربية للطيران": "airarabia",
+    "الهوية الرقمية": "uaepass",
+    "أرامكس": "aramex",
+}
+
+ALL_BRAND_DOMAINS = {d for domains in BRANDS.values() for d in domains}
 
 SHORTENERS = {
     "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd",
@@ -91,14 +157,22 @@ def extract_urls(req: AnalysisRequest) -> list[str]:
     return list(dict.fromkeys(u.rstrip(".,;") for u in urls if u))
 
 
+_MULTI_SUFFIXES = {
+    "gov.ae", "ac.ae", "sch.ae", "org.ae", "mil.ae", "net.ae", "co.ae",
+    "co.uk", "org.uk", "com.au", "com.br", "co.in", "com.sa", "com.eg",
+}
+
+
 def _registrable(host: str) -> str:
     parts = host.lower().strip(".").split(".")
+    if len(parts) >= 3 and ".".join(parts[-2:]) in _MULTI_SUFFIXES:
+        return ".".join(parts[-3:])
     return ".".join(parts[-2:]) if len(parts) >= 2 else host.lower()
 
 
 def _sld(host: str) -> str:
-    parts = host.lower().strip(".").split(".")
-    return parts[-2] if len(parts) >= 2 else parts[0]
+    registrable = _registrable(host)
+    return registrable.split(".")[0]
 
 
 def _ev(agent: str, code: str, title: str, detail: str, points: int) -> Evidence:
@@ -112,6 +186,35 @@ def _finish(agent: str, evidence: list[Evidence], notes: list[str]) -> AgentResu
         agent=agent, score=score, confidence=confidence,
         evidence=evidence, notes=notes,
     )
+
+
+def _brand_in_host(brand: str, host: str, squashed: str) -> bool:
+    """Is ``brand`` present in ``host`` as a name, not by accident?
+
+    Short brands (du, fab, rta) must appear as a whole label or a
+    hyphen-delimited part, otherwise "dubai" would trip "du" and
+    "fabric" would trip "fab".
+    """
+    if len(brand) > 3:
+        return brand in squashed
+    return any(
+        label == brand or label.startswith(f"{brand}-")
+        or label.endswith(f"-{brand}")
+        for label in host.split(".")
+    )
+
+
+def _claimed_brands(text: str) -> list[str]:
+    """Brands a message/sender claims to be, incl. Arabic display names."""
+    lowered = text.lower()
+    squashed = re.sub(r"[^a-z0-9]", "", lowered)
+    claimed = {
+        brand for brand in BRANDS
+        if len(brand) >= 4 and brand in squashed
+    }
+    claimed.update(
+        brand for alias, brand in BRAND_ALIASES.items() if alias in lowered)
+    return sorted(claimed, key=len, reverse=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -168,16 +271,18 @@ def url_domain_agent(req: AnalysisRequest) -> AgentResult:
         if host in SHORTENERS:
             evidence.append(_ev(
                 AGENT_URL, "shortener", "URL shortener hides the destination",
-                host, 15))
+                host, 35))
 
         tld = host.rsplit(".", 1)[-1]
         if tld in SUSPICIOUS_TLDS:
             evidence.append(_ev(
                 AGENT_URL, "risky_tld", "High-abuse top-level domain",
-                f".{tld}", 8))
+                f".{tld}", 10))
 
-        labels = host.split(".")
-        if len(labels) >= 4:
+        # Subdomain depth beyond the registrable domain, so legitimate
+        # www.dewa.gov.ae / www.adpolice.gov.ae are not penalised.
+        extra_labels = len(host.split(".")) - len(_registrable(host).split("."))
+        if extra_labels >= 2:
             evidence.append(_ev(
                 AGENT_URL, "deep_subdomain", "Unusually deep subdomain chain",
                 host, 10))
@@ -192,33 +297,47 @@ def url_domain_agent(req: AnalysisRequest) -> AgentResult:
         if parsed.scheme == "http":
             evidence.append(_ev(
                 AGENT_URL, "plain_http", "Plain HTTP, no TLS",
-                raw[:120], 8))
+                raw[:120], 12))
 
         path = unquote(parsed.path + "?" + parsed.query).lower()
         if any(w in path for w in ("login", "signin", "verify", "secure",
                                    "account", "update", "confirm", "wallet")):
             evidence.append(_ev(
                 AGENT_URL, "credential_path", "Credential-themed URL path",
-                parsed.path[:120], 8))
+                parsed.path[:120], 15))
 
-        # Brand impersonation: brand string present, but not on its real domain.
+        # Brand impersonation: brand string present, but not on its real
+        # domain. A legitimate brand domain (or subdomain) is never flagged,
+        # and only the longest matching brand is reported, so e.g.
+        # emiratesnbd.com does not also trip the "emirates" airline check.
         registrable = _registrable(host)
-        squashed = re.sub(r"[^a-z0-9]", "", host)
-        for brand, real_domain in BRANDS.items():
-            if registrable == real_domain:
-                continue
-            if brand in squashed:
+        if registrable not in ALL_BRAND_DOMAINS:
+            squashed = re.sub(r"[^a-z0-9]", "", host)
+            leet = squashed.translate(str.maketrans(
+                {"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t"}))
+            matches = [
+                brand for brand in BRANDS
+                if _brand_in_host(brand, host, squashed)
+                or (len(brand) > 3 and brand in leet)
+            ]
+            if matches:
+                brand = max(matches, key=len)
                 evidence.append(_ev(
                     AGENT_URL, "brand_in_domain",
                     f"Brand name '{brand}' used on an unrelated domain",
-                    f"{host} is not {real_domain}", 35))
+                    f"{host} is not {' / '.join(BRANDS[brand])}", 45))
             else:
-                ratio = SequenceMatcher(None, _sld(host), brand).ratio()
-                if ratio >= 0.82:
-                    evidence.append(_ev(
-                        AGENT_URL, "typosquat",
-                        f"Domain resembles '{brand}' (possible typosquat)",
-                        f"{host} vs {real_domain}", 30))
+                squashed_sld = re.sub(r"[^a-z0-9]", "", _sld(host))
+                for brand, real_domains in BRANDS.items():
+                    if len(brand) < 5:
+                        continue  # short names typosquat-match everything
+                    ratio = SequenceMatcher(None, squashed_sld, brand).ratio()
+                    if ratio >= 0.82:
+                        evidence.append(_ev(
+                            AGENT_URL, "typosquat",
+                            f"Domain resembles '{brand}' (possible typosquat)",
+                            f"{host} vs {' / '.join(real_domains)}", 30))
+                        break
 
     return _finish(AGENT_URL, evidence, notes)
 
@@ -248,16 +367,18 @@ def email_auth_agent(req: AnalysisRequest) -> AgentResult:
     if sender_domain and reply_domain and _registrable(sender_domain) != _registrable(reply_domain):
         evidence.append(_ev(
             AGENT_EMAIL, "reply_to_mismatch", "Reply-To domain differs from From",
-            f"From @{sender_domain}, Reply-To @{reply_domain}", 25))
+            f"From @{sender_domain}, Reply-To @{reply_domain}", 35))
     if sender_domain and return_domain and _registrable(sender_domain) != _registrable(return_domain):
         evidence.append(_ev(
             AGENT_EMAIL, "return_path_mismatch", "Return-Path domain differs from From",
             f"From @{sender_domain}, Return-Path @{return_domain}", 15))
 
     # Display-name spoofing: "PayPal Support <x@random-domain>"
-    display = sender.split("<")[0].lower() if "<" in sender else ""
-    for brand, real_domain in BRANDS.items():
-        if brand in display and sender_domain and _registrable(sender_domain) != real_domain:
+    display = sender.split("<")[0] if "<" in sender else ""
+    claimed = _claimed_brands(display)
+    if claimed:
+        brand = claimed[0]
+        if sender_domain and _registrable(sender_domain) not in BRANDS[brand]:
             evidence.append(_ev(
                 AGENT_EMAIL, "display_name_spoof",
                 f"Display name claims '{brand}' from an unrelated domain",
@@ -300,17 +421,17 @@ def content_brand_agent(req: AnalysisRequest) -> AgentResult:
     if cred:
         evidence.append(_ev(
             AGENT_CONTENT, "credential_request", "Asks for credentials or a code",
-            ", ".join(cred[:4]), 20))
+            ", ".join(cred[:4]), 30))
     urgency = hits(URGENCY_WORDS)
     if urgency:
         evidence.append(_ev(
             AGENT_CONTENT, "urgency", "Urgency / threat language",
-            ", ".join(urgency[:4]), 15))
+            ", ".join(urgency[:4]), 20))
     payment = hits(PAYMENT_WORDS)
     if payment:
         evidence.append(_ev(
             AGENT_CONTENT, "payment_request", "Unusual payment request",
-            ", ".join(payment[:4]), 20))
+            ", ".join(payment[:4]), 25))
 
     # Link text that looks like one domain but points at another.
     for label, href in re.findall(
@@ -327,14 +448,18 @@ def content_brand_agent(req: AnalysisRequest) -> AgentResult:
                 f"'{label[:60]}' -> {href_host}", 30))
 
     urls = extract_urls(req)
-    claimed = [b for b in BRANDS if b in text]
-    for brand in claimed:
-        real = BRANDS[brand]
-        if urls and all(_registrable(urlparse(u).hostname or "") != real for u in urls):
+    claimed = _claimed_brands(text)
+    if claimed:
+        brand = claimed[0]
+        real_domains = BRANDS[brand]
+        if urls and all(
+            _registrable(urlparse(u).hostname or "") not in real_domains
+            for u in urls
+        ):
             evidence.append(_ev(
                 AGENT_CONTENT, "brand_claim_mismatch",
                 f"Message claims to be '{brand}' but links elsewhere",
-                f"No link points to {real}", 25))
+                f"No link points to {' / '.join(real_domains)}", 25))
 
     if "qr" in text and cred:
         evidence.append(_ev(
@@ -380,11 +505,11 @@ def attachment_agent(req: AnalysisRequest) -> AgentResult:
         if ext in DANGEROUS_EXTS:
             evidence.append(_ev(
                 AGENT_ATTACHMENT, "executable_attachment",
-                "Executable / script attachment", name, 35))
+                "Executable / script attachment", name, 50))
         if ext in MACRO_EXTS:
             evidence.append(_ev(
                 AGENT_ATTACHMENT, "macro_document",
-                "Macro-enabled Office document", name, 25))
+                "Macro-enabled Office document", name, 35))
         if ext in ARCHIVE_EXTS and item.get("password_protected"):
             evidence.append(_ev(
                 AGENT_ATTACHMENT, "protected_archive",
@@ -515,6 +640,84 @@ def job_scam_agent(req: AnalysisRequest) -> AgentResult:
 
     return _finish(AGENT_JOB, evidence, [])
 
+
+# --------------------------------------------------------------------------- #
+# 7. Domain-intelligence agent (opt-in live DNS / TLS / RDAP checks)
+# --------------------------------------------------------------------------- #
+def _score_domain_findings(findings) -> list[Evidence]:
+    """Calibrated scoring: a legit, established domain scores ~0."""
+    evidence: list[Evidence] = []
+    host = findings.domain
+    age = findings.domain_age_days
+    if age is not None and age < 30:
+        evidence.append(_ev(
+            AGENT_DOMAIN, "domain_very_new",
+            "Domain registered less than 30 days ago",
+            f"{host} registered {findings.registered_on} ({age} days)", 35))
+    elif age is not None and age < 180:
+        evidence.append(_ev(
+            AGENT_DOMAIN, "domain_new",
+            "Domain registered less than 6 months ago",
+            f"{host} registered {findings.registered_on} ({age} days)", 18))
+
+    if findings.dns_resolves is False:
+        evidence.append(_ev(
+            AGENT_DOMAIN, "dns_no_resolution",
+            "Domain does not resolve in DNS", host, 20))
+
+    if findings.tls_expired:
+        evidence.append(_ev(
+            AGENT_DOMAIN, "tls_expired", "TLS certificate is expired",
+            host, 25))
+    elif findings.tls_self_signed:
+        evidence.append(_ev(
+            AGENT_DOMAIN, "tls_self_signed",
+            "TLS certificate is self-signed / untrusted", host, 20))
+
+    cert_age = findings.tls_cert_age_days
+    if cert_age is not None and cert_age < 14:
+        evidence.append(_ev(
+            AGENT_DOMAIN, "tls_cert_very_new",
+            "TLS certificate issued less than 14 days ago",
+            f"{host} issuer: {findings.tls_issuer or 'unknown'}", 8))
+    return evidence
+
+
+def domain_intel_agent(req: AnalysisRequest) -> AgentResult:
+    """Live domain checks, only when the caller opted in.
+
+    Without ``network_checks`` this agent performs no network activity at
+    all. With it, at most three distinct hosts are inspected via DNS, a
+    TLS handshake and RDAP — the suspicious page is never fetched.
+    """
+    if not req.network_checks:
+        return _finish(AGENT_DOMAIN, [], [
+            ("Network checks off: enable network_checks for live "
+             "DNS/TLS/RDAP domain intelligence.")])
+
+    hosts: list[str] = []
+    for raw in extract_urls(req):
+        host = (urlparse(raw if "://" in raw else f"https://{raw}")
+                .hostname or "").lower()
+        if host and host not in hosts:
+            hosts.append(host)
+    if not hosts:
+        return _finish(AGENT_DOMAIN, [], ["No domain to inspect."])
+
+    evidence: list[Evidence] = []
+    notes: list[str] = []
+    for host in hosts[:3]:
+        findings = domain_intel.inspect_domain(_registrable(host))
+        evidence.extend(_score_domain_findings(findings))
+        notes.extend(f"{findings.domain}: {note}" for note in findings.notes)
+        if findings.domain_age_days is not None:
+            notes.append(
+                f"{findings.domain}: age {findings.domain_age_days} days"
+                + (f", registrar {findings.registrar}"
+                   if findings.registrar else ""))
+    return _finish(AGENT_DOMAIN, evidence, notes)
+
+
 DETERMINISTIC_AGENTS = (
     url_domain_agent,
     email_auth_agent,
@@ -522,4 +725,5 @@ DETERMINISTIC_AGENTS = (
     attachment_agent,
     threat_intel_agent,
     job_scam_agent,
+    domain_intel_agent,
 )

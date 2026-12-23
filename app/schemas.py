@@ -66,6 +66,8 @@ class AnalysisRequest:
     attachments: list[dict[str, Any]] = field(default_factory=list)
     language: str = "en"
     use_llm: bool = True
+    # Opt-in live DNS/TLS/RDAP domain checks (never fetches the page).
+    network_checks: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AnalysisRequest:
