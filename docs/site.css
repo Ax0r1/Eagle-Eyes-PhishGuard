@@ -324,3 +324,5 @@ a{color:var(--cyan)}
   .verdict-box{text-align:center}
 }
 @media(prefers-reduced-motion:reduce){.hero-img{animation:none}}
+
+.bands{margin:10px 0 0;font-size:.72rem;letter-spacing:.04em;color:var(--muted,#8fb3d9);opacity:.85}

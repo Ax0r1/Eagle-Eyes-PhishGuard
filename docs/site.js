@@ -53,7 +53,18 @@ const URGENCY = ["urgent", "immediately", "act now", "within 24 hours",
   "آخر إنذار"];
 const CREDENTIAL = ["password", "otp", "one-time code", "verification code",
   "pin code", "card number", "cvv", "كلمة المرور", "رمز التحقق",
-  "الرمز السري", "رقم البطاقة", "أدخل الرمز", "رمز الدخول"];
+  "الرمز السري", "رقم البطاقة", "رمز الدخول"];
+// Explicit request for a secret (verb + secret, or direct Arabic imperatives).
+const CREDENTIAL_ASK = [
+  /(send|share|enter|provide|give|tell|confirm|submit|type|reply with)[^.]{0,40}(otp|password|pin|code|cvv|card number|verification)/i,
+  /(otp|password|verification code|pin code)[^.]{0,30}(to confirm|to verify|now|please)/i,
+  "أدخل الرمز", "أرسل الرمز", "شارك الرمز", "أدخل كلمة المرور",
+  "أرسل كلمة المرور", "أدخل رقم البطاقة", "زوّدنا بالرمز", "زودنا بالرمز"];
+// Legitimate delivery / awareness phrasing: secret is given to the user,
+// or the user is warned never to share it. Suppresses the ask signal.
+const SECRET_SAFE = ["do not share", "don't share", "never share",
+  "will never ask", "never ask for", "your otp is", "your code is",
+  "otp is:", "لا تشارك", "لن نطلب", "رمزك هو", "رمز التحقق الخاص بك هو"];
 const PAYMENT = ["pay now", "pay the fee", "payment required", "transfer",
   "gift card", "processing fee", "ادفع", "دفع الرسوم", "رسوم", "حوّل",
   "حوالة", "بطاقة هدايا"];
@@ -142,6 +153,10 @@ function analyse(input) {
 
   let host = "";
   let shortener = false;
+  let credPath = false;
+  let riskyTld = false;
+  let legitAny = false;
+  let securityHost = false;
   if (parsed) {
     host = parsed.hostname.toLowerCase();
     const reg = registrable(host);
@@ -169,7 +184,8 @@ function analyse(input) {
       add(12, "Plain HTTP — no encryption", "اتصال HTTP غير مشفّر");
     }
     const tld = labels[labels.length - 1];
-    if (RISKY_TLDS.has(tld)) {
+    riskyTld = RISKY_TLDS.has(tld);
+    if (riskyTld) {
       add(10, "High-abuse top-level domain (." + tld + ")",
         "نطاق علوي عالي الإساءة (." + tld + ")");
     }
@@ -177,14 +193,19 @@ function analyse(input) {
     if (labels.length - regLabels >= 3) {
       add(10, "Unusually deep subdomain chain", "سلسلة نطاقات فرعية عميقة بشكل مريب");
     }
-    if (CRED_PATH.test(parsed.pathname)) {
+    credPath = CRED_PATH.test(parsed.pathname);
+    if (credPath) {
       add(15, "Credential-themed URL path", "مسار رابط يوحي بطلب بيانات الدخول");
     }
+    securityHost = tokens.some((t) => ["secure", "verify", "verification",
+      "account", "login", "signin", "auth", "update", "confirm",
+      "banking", "wallet"].includes(t));
 
     // Brand impersonation / typosquat — longest match wins.
     let best = null;
     const legitBrands = Object.keys(BRANDS)
       .filter((b) => isLegitHost(b, host));
+    legitAny = legitBrands.length > 0;
     for (const brand of Object.keys(BRANDS)) {
       if (isLegitHost(brand, host)) continue;
       // A shorter brand contained in a legitimate longer one
@@ -226,34 +247,76 @@ function analyse(input) {
         break;
       }
     }
+    // Login/verify page on an unverified domain with other risk markers:
+    // a credential form where no legitimate brand owns the host.
+    if (credPath && !legitAny && !shortener && (riskyTld || securityHost)) {
+      add(30, "Credential page on an unverified domain",
+        "صفحة طلب بيانات على نطاق غير موثّق");
+    }
   }
 
   const has = (words) => words.some((w) => lower.includes(w));
   const urgency = has(URGENCY);
-  const credential = has(CREDENTIAL);
+  const secretSafe = has(SECRET_SAFE);
+  const credentialAsk = !secretSafe && CREDENTIAL_ASK.some(
+    (w) => (w instanceof RegExp ? w.test(text) : lower.includes(w)));
+  const credential = credentialAsk || has(CREDENTIAL);
   const payment = has(PAYMENT);
-  if (credential) add(30, "Asks for credentials or a code",
-    "يطلب بيانات دخول أو رمز تحقق");
+  if (credentialAsk) {
+    // An explicit request for a secret is a strong signal on its own:
+    // no legitimate service asks users to send their OTP/password.
+    add(45, "Asks you to send/enter credentials or a code",
+      "يطلب منك إرسال أو إدخال بيانات دخول أو رمز تحقق");
+  } else if (credential && !secretSafe) {
+    add(10, "Mentions credentials or a code", "يذكر بيانات دخول أو رمزاً");
+  }
   if (urgency) add(20, "Urgency / threat language", "لغة استعجال / تهديد");
   if (payment) add(25, "Unusual payment request", "طلب دفع غير معتاد");
-  if (credential && urgency) {
+  if (credentialAsk && urgency) {
     add(15, "Asks for a secret under time pressure",
       "يطلب سراً تحت ضغط الوقت");
   }
 
+  let patternHit = null;
   for (const pattern of SCAM_PATTERNS) {
     if (has(pattern.words)) {
+      patternHit = pattern;
       add(25, pattern.en, pattern.ar);
-      if (parsed && !shortener) {
+      if (parsed && !shortener && !legitAny) {
         add(15, "Scam pattern links to an unofficial domain",
           "نمط احتيالي يرتبط بنطاق غير رسمي");
       }
-      if (credential || payment) {
+      if (credentialAsk || payment) {
         add(10, "Scam pattern combined with credential/payment request",
           "نمط احتيالي مع طلب بيانات أو دفع");
       }
+      // Prize lure escalates when claim/won/amount language piles up;
+      // a bare pattern mention alone stays below the warn threshold.
+      if (pattern.code === "prize") {
+        const strong = ["you won", "claim", "congratulations", "winner",
+          "aed", "درهم", "مبروك", "فزت", "استلم"]
+          .filter((w) => lower.includes(w)).length;
+        if (strong >= 2) {
+          add(30, "Prize claim with amount/claim pressure",
+            "ادعاء جائزة مع ضغط الاستلام والمبلغ");
+        }
+      }
       break;
     }
+  }
+
+  // Compounds: urgency or a hidden destination plus any second lure
+  // signal is how real scams read — score the combination, not just parts.
+  const lureSignal = credentialAsk || payment || patternHit;
+  if (urgency && (lureSignal || (parsed && !legitAny))) {
+    if (!credentialAsk) {
+      add(15, "Urgency combined with a lure signal",
+        "استعجال مقترن بمؤشر احتيال آخر");
+    }
+  }
+  if (shortener && (urgency || lureSignal)) {
+    add(20, "Shortened link combined with a lure message",
+      "رابط مختصر مقترن برسالة احتيالية");
   }
 
   const score = Math.min(100,
@@ -309,6 +372,7 @@ if (typeof document !== "undefined") {
       actionSuspicious: "Pause. Verify through official channels first.",
       actionBenign: "No scam signals found. Stay alert anyway.",
       evidence: "EVIDENCE LOG", noEvidence: "No risk signals detected.",
+      bands: "Score bands: 0–34 benign · 35–64 suspicious — pause and verify · 65–100 phishing — do not click.",
       points: "pts", target: "TARGET",
       agentsTitle: "Agent Fleet", radarTitle: "Threat Radar · UAE",
       simulated: "SIMULATED",
@@ -360,6 +424,7 @@ if (typeof document !== "undefined") {
       actionSuspicious: "توقف. تحقق عبر القنوات الرسمية أولاً.",
       actionBenign: "لا مؤشرات احتيال. ابقَ يقظاً على أي حال.",
       evidence: "سجل الأدلة", noEvidence: "لم تُرصد مؤشرات خطر.",
+      bands: "نطاقات التقييم: 0–34 سليم · 35–64 مشبوه — توقف وتحقّق · 65–100 تصيّد — لا تضغط.",
       points: "نقطة", target: "الهدف",
       agentsTitle: "أسطول الوكلاء", radarTitle: "رادار التهديدات · الإمارات",
       simulated: "محاكاة",
