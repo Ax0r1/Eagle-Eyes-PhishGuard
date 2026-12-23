@@ -149,10 +149,12 @@ unpacked, terminal ready. All demo inputs use fake/example domains.
    installed: the red bilingual banner appears before any typing.
    Stop the local API and click the extension — it falls back to
    offline mode and says so.
-6. **The numbers (30s).** Run `python scripts/evaluate.py` live: 54
-   labelled cases, confusion matrix, precision/recall — and point at
-   the honest failure list in `docs/evaluation.md`. We show our
-   weaknesses and our calibration plan, not just a score.
+6. **The numbers (30s).** Run `python scripts/evaluate.py` live: 132
+   labelled cases including 20 hard negatives, confusion matrix,
+   precision/recall — and state the honest caveat from
+   `docs/evaluation.md`: 100% on our curated, calibrated set is not a
+   real-world guarantee. We show our method and limitations, not just
+   a score.
 
 ## 6. Judging-criteria mapping
 
@@ -172,16 +174,16 @@ unpacked, terminal ready. All demo inputs use fake/example domains.
 
 ## 7. Roadmap
 
-- **Near term:** score calibration from evaluation failures (brand
-  impersonation severity), `.eml` ingestion, QR-code (quishing) image
-  decoding, bundled OCR in the Docker image.
-- **Mid term:** SSRF-safe URL fetching with redirect revalidation,
-  domain-age/DNS/TLS network checks, threat-intel feed adapters
-  (URLhaus/PhishTank-style), visual brand-similarity agent.
-- **Longer term:** SIEM/ticketing exporters (STIX, CSV), case
-  management with audit log, community reporting flow aligned with
-  official UAE reporting channels, and a larger, continuously updated
-  Arabic evaluation corpus.
+Delivered in v2.0: deep-scan sandbox, domain-age/DNS/TLS checks,
+threat-intel feed import, `.eml` ingestion, case history with
+HTML/STIX/CSV export, 11 Gulf scam-pattern families, 132-case
+evaluation.
+
+- **Near term:** QR-code (quishing) image decoding, bundled OCR in the
+  Docker image, visual brand-similarity agent.
+- **Longer term:** community reporting flow aligned with official UAE
+  reporting channels, and a larger, continuously updated Arabic
+  evaluation corpus from real (redacted) lures.
 
 ## 8. الملخص التنفيذي (Arabic executive summary)
 
