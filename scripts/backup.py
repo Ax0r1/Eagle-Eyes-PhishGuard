@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Backup / restore the PhishGuard SQLite database.
 
 Usage:
@@ -19,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import observability  # noqa: E402
+from app import observability
 
 
 def main(argv: list[str] | None = None) -> int:

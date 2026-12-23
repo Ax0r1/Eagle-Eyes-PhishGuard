@@ -3,8 +3,7 @@ import pathlib
 
 from app import jobs as jobs_mod
 from app.jobs import InProcessQueue, RedisQueue, process_one, run_worker
-from app.repository import (PostgresRepository, SQLiteRepository,
-                            migration_checksum, migration_files)
+from app.repository import PostgresRepository, SQLiteRepository, migration_checksum, migration_files
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 

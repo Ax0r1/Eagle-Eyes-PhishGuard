@@ -17,8 +17,8 @@ from difflib import SequenceMatcher
 from urllib.parse import unquote, urlparse
 
 from . import deep_scan as deep_scan_module
-from .phone import phone_agent, qr_agent
 from . import domain_intel, threat_intel
+from .phone import phone_agent, qr_agent
 from .schemas import AgentResult, AnalysisRequest, Evidence
 
 AGENT_URL = "url_domain"

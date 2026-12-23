@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Independent job worker process (v6).
 
 Usage:  python scripts/worker.py [--once]
@@ -18,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.jobs import default_handlers, get_queue, run_worker  # noqa: E402
+from app.jobs import default_handlers, get_queue, run_worker
 
 
 def main() -> int:

@@ -26,8 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
-from .visual_intel import (BRAND_PROFILES, analyse_image, hash_distance,
-                           ocr_image_bytes)
+from .visual_intel import BRAND_PROFILES, analyse_image, hash_distance, ocr_image_bytes
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS visual_references (

@@ -11,18 +11,17 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import enterprise_auth
+from . import enterprise_auth, observability, security
 from . import integrations as integrations_mod
-from . import observability, security
-from .visual_compare import VisualRegistry
 from .cases import CaseStore
-from .incidents import IncidentStore
-from .feedback import FeedbackStore
 from .config import Settings
 from .eml_parser import parse_eml
+from .feedback import FeedbackStore
+from .incidents import IncidentStore
 from .orchestrator import Orchestrator
 from .report_export import evidence_csv, render_html_report, stix_bundle
 from .schemas import AnalysisRequest
+from .visual_compare import VisualRegistry
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -117,8 +116,6 @@ class AnalyseIn(BaseModel):
     reply_to: str | None = None
     email_headers: dict[str, str] = Field(default_factory=dict)
     attachments: list[dict[str, Any]] = Field(default_factory=list)
-    phone_number: str | None = None
-    qr_payload: str | None = None
     language: str = "en"
     use_llm: bool = True
     network_checks: bool = False

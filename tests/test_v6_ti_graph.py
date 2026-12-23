@@ -14,13 +14,18 @@ from pathlib import Path
 
 import pytest
 
-from app.graph_v6 import (GraphV6, campaign_separated_split,
-                          certificate_identity)
+from app.graph_v6 import GraphV6, campaign_separated_split, certificate_identity
 from app.threat_graph import ThreatGraph
 from app.threat_intel_layer import ThreatIntelService
-from app.ti_sources import (MISPSource, OpenPhishSource, PhishTankSource,
-                            URLhausSource, lookup_all_sources,
-                            sources_status, sync_all)
+from app.ti_sources import (
+    MISPSource,
+    OpenPhishSource,
+    PhishTankSource,
+    URLhausSource,
+    lookup_all_sources,
+    sources_status,
+    sync_all,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 TI_ENV = ("OPENPHISH_FEED_URL", "OPENPHISH_API_KEY", "MISP_URL",

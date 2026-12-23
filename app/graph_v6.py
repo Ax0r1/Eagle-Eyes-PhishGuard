@@ -27,11 +27,12 @@ import hashlib
 import json
 import sqlite3
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import Any, Iterable
+from typing import Any
 from urllib.parse import urlparse
 
-from .threat_graph import SHARED_INDICATOR_NOTE, ThreatGraph, node_id
+from .threat_graph import SHARED_INDICATOR_NOTE, ThreatGraph
 
 NODE_TYPES = ("case", "event", "url", "domain", "ip", "email", "sender",
               "phone", "hash", "brand", "qr_payload", "pattern",
@@ -60,7 +61,7 @@ DEFAULT_LINK_THRESHOLD = 30
 
 def _parse_ts(value: str) -> datetime | None:
     try:
-        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(str(value))
     except ValueError:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)

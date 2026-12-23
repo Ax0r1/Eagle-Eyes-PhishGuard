@@ -8,11 +8,11 @@ _TMP = tempfile.mkdtemp(prefix="phishguard-v4-")
 os.environ["PHISHGUARD_CASE_DB"] = os.path.join(_TMP, "cases.db")
 os.environ["PHISHGUARD_AUDIT_LOG"] = os.path.join(_TMP, "audit.jsonl")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app import integrations, security  # noqa: E402
-from app.feedback import FeedbackStore  # noqa: E402
-from app.main import app  # noqa: E402
+from app import integrations, security
+from app.feedback import FeedbackStore
+from app.main import app
 
 client = TestClient(app)
 LURE = {"url": "https://emiratesnbd-secure-login.example.top/verify",

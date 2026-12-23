@@ -3,13 +3,19 @@
 from datetime import UTC, datetime, timedelta
 
 from app.pg_store import PgStore
-from app.siem_soar import (ElasticBulkAdapter, SoarWebhookAdapter,
-                           SplunkHECAdapter, WebhookAdapter, cef_format,
-                           dispatch, event_from_report, sign_payload,
-                           verify_signature)
+from app.siem_soar import (
+    ElasticBulkAdapter,
+    SoarWebhookAdapter,
+    SplunkHECAdapter,
+    WebhookAdapter,
+    cef_format,
+    dispatch,
+    event_from_report,
+    sign_payload,
+    verify_signature,
+)
 from app.stix_taxii import TaxiiClient, build_bundle, import_bundle, validate_bundle
-from app.threat_intel_layer import (ThreatIntelService, normalise_indicator,
-                                    parse_feed)
+from app.threat_intel_layer import ThreatIntelService, normalise_indicator, parse_feed
 
 REPORT = {
     "verdict": "phishing", "score": 100, "severity": "CRITICAL",

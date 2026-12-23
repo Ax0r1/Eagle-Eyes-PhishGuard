@@ -12,6 +12,7 @@ The database path comes from ``PHISHGUARD_CASE_DB`` (default
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sqlite3
 import threading
@@ -22,6 +23,8 @@ from typing import Any
 from .event_model import Channel, Indicators, SecurityEvent
 from .redaction import redact
 from .threat_graph import ThreatGraph
+
+logger = logging.getLogger(__name__)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -180,8 +183,8 @@ class CaseStore:
         case_id = self._run(_insert)
         try:
             self._ingest_graph(case_id, clean_report)
-        except Exception:  # noqa: BLE001 - graph must never break saving
-            pass
+        except Exception:  # graph must never break saving
+            logger.exception("threat-graph ingest failed for case %s", case_id)
         return case_id
 
     def list_cases(self, limit: int = 50,

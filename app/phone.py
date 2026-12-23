@@ -48,7 +48,7 @@ def _finish(agent: str, evidence: list[Evidence],
 def normalise_phone(raw: str) -> tuple[str, bool]:
     """Return (digits, had_plus). Strips spaces, dashes, brackets, dots."""
     text = (raw or "").strip()
-    had_plus = text.startswith("+") or text.startswith("00")
+    had_plus = text.startswith(("+", "00"))
     digits = re.sub(r"\D", "", text)
     if text.startswith("00"):
         digits = digits[2:]
@@ -98,7 +98,7 @@ def phone_agent(req: AnalysisRequest) -> AgentResult:
             break
 
     # Premium-rate / satellite callback patterns.
-    intl = digits if had_plus else digits
+    intl = digits
     if any(intl.startswith(p) for p in PREMIUM_PREFIXES):
         add("premium_rate_number",
             "Premium-rate / high-cost callback pattern",
@@ -171,8 +171,8 @@ def qr_agent(req: AnalysisRequest) -> AgentResult:
     if not payload:
         return _finish(AGENT_QR, [], ["No QR payload supplied."])
     evidence: list[Evidence] = []
-    notes = ["QR payload decoded and routed through the URL/text agents; "
-             "QR codes hide their destination until scanned (quishing)."]
+    notes = [("QR payload decoded and routed through the URL/text agents; "
+              "QR codes hide their destination until scanned (quishing).")]
 
     def add(code: str, title: str, detail: str, points: int) -> None:
         evidence.append(Evidence(code=code, title=title, detail=detail,

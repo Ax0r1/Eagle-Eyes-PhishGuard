@@ -169,7 +169,7 @@ def _decode_pnm(data: bytes) -> tuple[int, int, list[tuple[int, int, int]]]:
         raise ValueError("not pnm")
     kind, w, h, maxv = m.group(1).decode(), int(m.group(2)), int(m.group(3)), int(m.group(4))
     body = data[m.end():]
-    scale = lambda v: v * 255 // maxv if maxv else 0  # noqa: E731
+    scale = lambda v: v * 255 // maxv if maxv else 0
     pixels = []
     if kind in ("P6", "P5"):
         ch = 3 if kind == "P6" else 1
@@ -237,7 +237,7 @@ def perceptual_hashes(w: int, h: int, pixels) -> tuple[str, str]:
 
 
 def hash_distance(a: str, b: str) -> int:
-    return bin(int(a, 16) ^ int(b, 16)).count("1")
+    return (int(a, 16) ^ int(b, 16)).bit_count()
 
 
 def analyse_image(data: bytes) -> ImageInfo:

@@ -34,8 +34,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlparse
 
 from .threat_intel import normalise_url
@@ -77,7 +78,7 @@ class SourceResult(dict):
     def make(cls, source: str, attribution: str, status: str,
              malicious: bool | None, error: str | None = None,
              detail: dict | None = None,
-             freshness: dict | None = None) -> "SourceResult":
+             freshness: dict | None = None) -> SourceResult:
         return cls({
             "source": source,
             "attribution": attribution,

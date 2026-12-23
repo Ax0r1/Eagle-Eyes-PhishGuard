@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .report_export import _indicators, _pattern_escape, _stix_id
-from .threat_intel_layer import Indicator, ThreatIntelService, parse_feed
+from .threat_intel_layer import ThreatIntelService, parse_feed
 
 TAXII_MEDIA = "application/taxii+json;version=2.1"
 STIX_MEDIA = "application/stix+json;version=2.1"
@@ -39,7 +39,7 @@ def build_bundle(report: dict[str, Any],
     created = case.get("created_at") or _now()
     verdict = str(report.get("verdict", "unknown"))
     score = int(report.get("score", 0) or 0)
-    confidence = int(round(float(report.get("confidence", 0.5)) * 100))
+    confidence = round(float(report.get("confidence", 0.5)) * 100)
     seed = f"phishguard-case-{case.get('id', 'adhoc')}-{created}"
     identity_id = _stix_id("identity", "eagle-eyes-phishguard")
     objects: list[dict[str, Any]] = [{

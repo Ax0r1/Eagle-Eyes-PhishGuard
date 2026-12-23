@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import threading
 import time
@@ -34,6 +35,8 @@ from pathlib import Path
 from typing import Any
 
 from .redaction import redact
+
+logger = logging.getLogger(__name__)
 
 ROLES = ("viewer", "analyst", "admin")
 _ROLE_RANK = {role: rank for rank, role in enumerate(ROLES)}
@@ -181,8 +184,8 @@ def audit(event: str, actor_role: str | None, detail: dict[str, Any]) -> dict:
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-    except Exception:  # noqa: BLE001 - audit must never break the API
-        pass
+    except Exception:  # audit must never break the API
+        logger.exception("audit log write failed")
     return record
 
 

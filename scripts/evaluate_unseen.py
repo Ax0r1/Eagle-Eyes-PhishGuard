@@ -26,8 +26,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import evaluate as curated  # noqa: E402  (scripts/evaluate.py harness)
-from app.graph_v6 import campaign_separated_split  # noqa: E402
+import evaluate as curated
+
+from app.graph_v6 import campaign_separated_split
 
 DEFAULT = Path(__file__).resolve().parent.parent / "data" / "eval_unseen.json"
 

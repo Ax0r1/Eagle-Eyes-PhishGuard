@@ -230,10 +230,10 @@ def analyse_attachment_bytes(filename: str, data: bytes) -> AgentResult:
                 add(code, title, f"{name} contains {marker.decode()}", points)
     if kind == "zip":
         _scan_zip(name, data, add, notes)
-    if kind == "ole_office" or ext in {"doc", "xls", "ppt"}:
-        if any(m.lower() in lowered for m in _OFFICE_MACRO_MARKERS):
-            add("office_macro_payload", "Legacy Office macro markers",
-                f"{name} contains VBA macro storage", 50)
+    if (kind == "ole_office" or ext in {"doc", "xls", "ppt"}) and any(
+            m.lower() in lowered for m in _OFFICE_MACRO_MARKERS):
+        add("office_macro_payload", "Legacy Office macro markers",
+            f"{name} contains VBA macro storage", 50)
     if kind == "script" or ext in SCRIPT_EXTS:
         hits = [m.decode() for m in _SCRIPT_MARKERS if m in lowered]
         if hits:

@@ -17,7 +17,8 @@ import queue
 import threading
 import time
 import uuid
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 try:  # optional dependency, guarded
     import redis  # type: ignore
@@ -257,6 +258,7 @@ def default_handlers() -> dict[str, Callable]:
     """Real handlers wired to existing engines (imported lazily)."""
     def analyse(payload, job):
         from dataclasses import fields as dc_fields
+
         from .orchestrator import Orchestrator
         from .schemas import AnalysisRequest
         allowed = {f.name for f in dc_fields(AnalysisRequest)}

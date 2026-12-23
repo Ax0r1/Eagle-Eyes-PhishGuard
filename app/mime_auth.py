@@ -118,10 +118,11 @@ def _dns_wire_query(name: str, rdtype: str) -> list[str]:
     qtype = {"TXT": 16, "MX": 15, "CNAME": 5}[rdtype]
     server = "8.8.8.8"
     try:
-        for line in open("/etc/resolv.conf", encoding="utf-8"):
-            if line.startswith("nameserver"):
-                server = line.split()[1]
-                break
+        with open("/etc/resolv.conf", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("nameserver"):
+                    server = line.split()[1]
+                    break
     except OSError:
         pass
     tid = 0x5047

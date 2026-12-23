@@ -96,7 +96,7 @@ def _fetch_jwks(url: str) -> dict:
     request = urllib.request.Request(
         url, headers={"Accept": "application/json",
                       "User-Agent": "Eagle-Eyes-PhishGuard"})
-    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+    with urllib.request.urlopen(request, timeout=10) as response:
         data = json.loads(response.read(1_000_000))
     _JWKS_CACHE[url] = (time.time(), data)
     return data
@@ -119,7 +119,7 @@ def _verify_rs256(signing_input: bytes, signature: bytes, kid: str | None,
             raise AuthError("RS256 token but no JWKS_URL/OIDC_ISSUER set")
         try:
             jwks = _fetch_jwks(url)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise AuthError(f"JWKS fetch failed: {type(exc).__name__}") from exc
     keys = [k for k in jwks.get("keys", [])
             if k.get("kty") == "RSA" and (not kid or k.get("kid") == kid)]
@@ -188,7 +188,7 @@ def validate_token(token: str, *, secret: str | None = None,
         header = json.loads(_b64url_decode(parts[0]))
         claims = json.loads(_b64url_decode(parts[1]))
         signature = _b64url_decode(parts[2])
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise AuthError("malformed token encoding") from exc
     alg = str(header.get("alg", ""))
     signing_input = f"{parts[0]}.{parts[1]}".encode()
