@@ -1162,21 +1162,18 @@ if (typeof document !== "undefined") {
     }
   }
 
+  let shotQrPayload = "";
+
   /* staged agent-by-agent analysis */
   async function run() {
     const token = ++runToken;
-    const input = { url: "", text: "", phone: "", qrPayload: "",
+    const input = {
+      url: $("urlInput").value,
+      text: [$("textInput").value, $("shotText").value]
+        .filter((v) => v.trim()).join("\n"),
+      phone: $("phoneInput").value,
+      qrPayload: $("qrInput").value.trim() || shotQrPayload,
       feed: threatFeed };
-    if (activeMode === "link") {
-      input.url = $("urlInput").value; input.text = $("textInput").value;
-    } else if (activeMode === "shot") {
-      input.text = $("shotText").value;
-      if (shotQrPayload) input.qrPayload = shotQrPayload;
-    } else if (activeMode === "qr") {
-      input.qrPayload = $("qrInput").value;
-    } else if (activeMode === "phone") {
-      input.phone = $("phoneInput").value;
-    }
     const result = analyse(input);
     $("result").hidden = true;
     $("termBody").replaceChildren();
@@ -1211,20 +1208,7 @@ if (typeof document !== "undefined") {
       block: "nearest" });
   }
 
-  let activeMode = "link";
-  let shotQrPayload = "";
 
-  function setMode(mode) {
-    activeMode = mode;
-    document.querySelectorAll(".mode-tab").forEach((tab) => {
-      const on = tab.getAttribute("data-mode") === mode;
-      tab.classList.toggle("is-active", on);
-      tab.setAttribute("aria-selected", on ? "true" : "false");
-    });
-    for (const m of ["link", "shot", "qr", "phone"]) {
-      $("panel-" + m).hidden = m !== mode;
-    }
-  }
 
   async function decodeQrFromFile(file) {
     if (!("BarcodeDetector" in window)) return null;
@@ -1340,10 +1324,6 @@ if (typeof document !== "undefined") {
     tickClock(); setInterval(tickClock, 1000);
     runCounters();
     $("runBtn").addEventListener("click", run);
-    document.querySelectorAll(".mode-tab").forEach((tab) => {
-      tab.addEventListener("click", () =>
-        setMode(tab.getAttribute("data-mode")));
-    });
     wireUploadZone("shotDrop", "shotFile", handleShotFile);
     wireUploadZone("qrDrop", "qrFile", handleQrFile);
     $("feedFile").addEventListener("change", importFeedFile);
@@ -1360,7 +1340,6 @@ if (typeof document !== "undefined") {
       () => applyLang(lang === "ar" ? "en" : "ar"));
     for (const key of Object.keys(SAMPLES)) {
       $("sample-" + key).addEventListener("click", () => {
-        setMode("link");
         $("urlInput").value = SAMPLES[key].url;
         $("textInput").value = SAMPLES[key].text;
         run();

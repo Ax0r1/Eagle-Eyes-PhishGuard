@@ -66,14 +66,8 @@
 
     <div class="console-grid">
       <div class="input-col">
-        <div class="mode-tabs" role="tablist" aria-label="Input mode">
-          <button class="mode-tab is-active" type="button" role="tab" aria-selected="true" data-mode="link"><span class="mode-ico" aria-hidden="true">🔗</span><span data-i18n="tabLink">Link / Message</span></button>
-          <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="shot"><span class="mode-ico" aria-hidden="true">📷</span><span data-i18n="tabShot">Screenshot</span></button>
-          <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="qr"><span class="mode-ico" aria-hidden="true">▦</span><span data-i18n="tabQr">QR Code</span></button>
-          <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="phone"><span class="mode-ico" aria-hidden="true">📞</span><span data-i18n="tabPhone">Phone</span></button>
-        </div>
 
-        <div class="mode-panel" id="panel-link" role="tabpanel">
+        <div class="field-group"><h3 class="field-group-title mono" data-i18n="tabLink">🔗 Link / Message</h3>
           <label class="fld"><span class="fld-label mono" data-i18n="urlLabel">SUSPICIOUS URL</span>
             <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.top/login">
           </label>
@@ -87,7 +81,7 @@
         </div>
         </div>
 
-        <div class="mode-panel" id="panel-shot" role="tabpanel" hidden>
+        <div class="field-group"><h3 class="field-group-title mono" data-i18n="tabShot">📷 Screenshot</h3>
           <div class="upload-zone" id="shotDrop" tabindex="0" role="button" aria-label="Upload screenshot">
             <input id="shotFile" type="file" accept="image/*" hidden>
             <span class="upload-ico" aria-hidden="true">📷</span>
@@ -102,7 +96,7 @@
           <p class="mode-hint" data-i18n="shotHint">Honest note: this browser edition does not run OCR. If the screenshot contains a QR code it is decoded automatically; otherwise type or paste the visible text and the analysis runs on it, including any link inside.</p>
         </div>
 
-        <div class="mode-panel" id="panel-qr" role="tabpanel" hidden>
+        <div class="field-group"><h3 class="field-group-title mono" data-i18n="tabQr">▦ QR Code</h3>
           <div class="upload-zone" id="qrDrop" tabindex="0" role="button" aria-label="Upload QR code image">
             <input id="qrFile" type="file" accept="image/*" hidden>
             <span class="upload-ico" aria-hidden="true">▦</span>
@@ -116,7 +110,7 @@
           </label>
         </div>
 
-        <div class="mode-panel" id="panel-phone" role="tabpanel" hidden>
+        <div class="field-group"><h3 class="field-group-title mono" data-i18n="tabPhone">📞 Phone</h3>
           <label class="fld"><span class="fld-label mono" data-i18n="phoneLabel">PHONE NUMBER · CALLER / SENDER</span>
             <input id="phoneInput" type="tel" inputmode="tel" autocomplete="off" spellcheck="false" placeholder="+971 5x xxx xxxx · 999">
           </label>
