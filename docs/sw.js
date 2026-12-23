@@ -1,6 +1,6 @@
 /* Eagle-Eyes PhishGuard service worker — offline analyser shell.
-   Cache-first for the app shell; analysis itself is always local. */
-const CACHE = "phishguard-v3";
+   Network-first so updates appear immediately; cache is offline fallback. */
+const CACHE = "phishguard-v4";
 const SHELL = ["./", "./index.html", "./site.css", "./site.js",
   "./manifest.webmanifest", "./icon.svg"];
 
@@ -23,12 +23,12 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cached) =>
-      cached || fetch(event.request).then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-        return response;
-      }).catch(() => caches.match("./index.html"))
-    )
+    fetch(event.request).then((response) => {
+      const copy = response.clone();
+      caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+      return response;
+    }).catch(() =>
+      caches.match(event.request, { ignoreSearch: true })
+        .then((cached) => cached || caches.match("./index.html")))
   );
 });
