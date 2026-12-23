@@ -835,8 +835,20 @@ if (typeof document !== "undefined") {
       textPh: "Paste the message you received…",
       sampleLure: "Fake bank lure", sampleSalik: "Fake Salik SMS",
       sampleLegit: "Legitimate bank site", run: "RUN ANALYSIS",
+      tabLink: "Link / Message", tabShot: "Screenshot",
+      tabQr: "QR Code", tabPhone: "Phone",
+      shotUpload: "Upload screenshot",
+      shotUploadSub: "Tap to choose an image, or drag & drop it here",
+      shotTextLabel: "TEXT VISIBLE IN SCREENSHOT",
+      shotTextPh: "Type or paste the text shown in the screenshot…",
+      shotHint: "Honest note: this browser edition does not run OCR. If the screenshot contains a QR code it is decoded automatically; otherwise type or paste the visible text and the analysis runs on it, including any link inside.",
+      shotQrFound: "QR code found inside screenshot and decoded locally: ",
+      shotNoQr: "Screenshot loaded. No QR code inside — type or paste the visible text below, then run analysis.",
+      qrUpload: "Upload QR code image",
+      qrUploadSub: "Tap to choose an image, or drag & drop it here — decoded locally, never uploaded",
+      phoneHint: "Checks official UAE helplines, premium-rate patterns and lookalike numbers.",
       phoneLabel: "PHONE NUMBER · CALLER / SENDER",
-      qrLabel: "QR CODE · UPLOAD IMAGE OR PASTE PAYLOAD",
+      qrLabel: "QR CODE · DECODED PAYLOAD",
       feedLabel: "THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)",
       qrDecoded: "QR decoded locally: ", qrNone: "No QR code found in that image.",
       qrUnsupported: "This browser cannot decode QR images (no BarcodeDetector). Paste the payload text instead.",
@@ -897,8 +909,20 @@ if (typeof document !== "undefined") {
       textPh: "الصق الرسالة التي وصلتك…",
       sampleLure: "طُعم بنك مزيف", sampleSalik: "رسالة سالك مزيفة",
       sampleLegit: "موقع بنك حقيقي", run: "تشغيل التحليل",
+      tabLink: "رابط / رسالة", tabShot: "لقطة شاشة",
+      tabQr: "رمز QR", tabPhone: "الهاتف",
+      shotUpload: "ارفع لقطة شاشة",
+      shotUploadSub: "اضغط لاختيار صورة، أو اسحبها وأفلتها هنا",
+      shotTextLabel: "النص الظاهر في لقطة الشاشة",
+      shotTextPh: "اكتب أو الصق النص الظاهر في لقطة الشاشة…",
+      shotHint: "ملاحظة صادقة: نسخة المتصفح هذه لا تشغّل OCR. إذا احتوت لقطة الشاشة على رمز QR يُفك تلقائياً؛ وإلا اكتب أو الصق النص الظاهر وسيعمل التحليل عليه بما فيه أي رابط داخله.",
+      shotQrFound: "وُجد رمز QR داخل لقطة الشاشة وفُك محلياً: ",
+      shotNoQr: "حُمّلت لقطة الشاشة. لا يوجد رمز QR داخلها — اكتب أو الصق النص الظاهر أدناه ثم شغّل التحليل.",
+      qrUpload: "ارفع صورة رمز QR",
+      qrUploadSub: "اضغط لاختيار صورة، أو اسحبها وأفلتها هنا — يُفك محلياً ولا يُرفع أبداً",
+      phoneHint: "يفحص خطوط المساعدة الرسمية في الإمارات وأنماط الأرقام المميزة والأرقام المشابهة.",
       phoneLabel: "رقم الهاتف · المتصل / المرسل",
-      qrLabel: "رمز QR · ارفع صورة أو الصق الحمولة",
+      qrLabel: "رمز QR · الحمولة المفكوكة",
       feedLabel: "خلاصة التهديدات · استيراد TXT / CSV (محلي فقط)",
       qrDecoded: "تم فك QR محلياً: ", qrNone: "لم يُعثر على رمز QR في الصورة.",
       qrUnsupported: "هذا المتصفح لا يستطيع فك صور QR. الصق نص الحمولة بدلاً من ذلك.",
@@ -1141,9 +1165,18 @@ if (typeof document !== "undefined") {
   /* staged agent-by-agent analysis */
   async function run() {
     const token = ++runToken;
-    const input = { url: $("urlInput").value, text: $("textInput").value,
-      phone: $("phoneInput").value, qrPayload: $("qrInput").value,
+    const input = { url: "", text: "", phone: "", qrPayload: "",
       feed: threatFeed };
+    if (activeMode === "link") {
+      input.url = $("urlInput").value; input.text = $("textInput").value;
+    } else if (activeMode === "shot") {
+      input.text = $("shotText").value;
+      if (shotQrPayload) input.qrPayload = shotQrPayload;
+    } else if (activeMode === "qr") {
+      input.qrPayload = $("qrInput").value;
+    } else if (activeMode === "phone") {
+      input.phone = $("phoneInput").value;
+    }
     const result = analyse(input);
     $("result").hidden = true;
     $("termBody").replaceChildren();
@@ -1178,20 +1211,48 @@ if (typeof document !== "undefined") {
       block: "nearest" });
   }
 
-  async function decodeQrFile(event) {
-    const file = event.target.files && event.target.files[0];
+  let activeMode = "link";
+  let shotQrPayload = "";
+
+  function setMode(mode) {
+    activeMode = mode;
+    document.querySelectorAll(".mode-tab").forEach((tab) => {
+      const on = tab.getAttribute("data-mode") === mode;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    for (const m of ["link", "shot", "qr", "phone"]) {
+      $("panel-" + m).hidden = m !== mode;
+    }
+  }
+
+  async function decodeQrFromFile(file) {
+    if (!("BarcodeDetector" in window)) return null;
+    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    const bitmap = await createImageBitmap(file);
+    const codes = await detector.detect(bitmap);
+    return codes.length && codes[0].rawValue ? codes[0].rawValue : "";
+  }
+
+  function showPreview(imgId, file) {
+    const img = $(imgId);
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    const url = URL.createObjectURL(file);
+    img.dataset.url = url; img.src = url; img.hidden = false;
+  }
+
+  async function handleQrFile(file) {
     if (!file) return;
+    showPreview("qrPreview", file);
     if (!("BarcodeDetector" in window)) {
       $("qrStatus").textContent = I18N[lang].qrUnsupported;
       return;
     }
     try {
-      const detector = new BarcodeDetector({ formats: ["qr_code"] });
-      const bitmap = await createImageBitmap(file);
-      const codes = await detector.detect(bitmap);
-      if (codes.length && codes[0].rawValue) {
-        $("qrInput").value = codes[0].rawValue;
-        $("qrStatus").textContent = I18N[lang].qrDecoded + codes[0].rawValue;
+      const value = await decodeQrFromFile(file);
+      if (value) {
+        $("qrInput").value = value;
+        $("qrStatus").textContent = I18N[lang].qrDecoded + value;
         run();
       } else {
         $("qrStatus").textContent = I18N[lang].qrNone;
@@ -1199,6 +1260,52 @@ if (typeof document !== "undefined") {
     } catch (e) {
       $("qrStatus").textContent = I18N[lang].qrUnsupported;
     }
+  }
+
+  async function handleShotFile(file) {
+    if (!file) return;
+    showPreview("shotPreview", file);
+    shotQrPayload = "";
+    try {
+      const value = await decodeQrFromFile(file);
+      if (value) {
+        shotQrPayload = value;
+        if (!$("shotText").value.includes(value)) {
+          $("shotText").value =
+            ($("shotText").value + "\n" + value).trim();
+        }
+        $("shotStatus").textContent = I18N[lang].shotQrFound + value;
+        run();
+        return;
+      }
+    } catch (e) { /* fall through to manual text */ }
+    $("shotStatus").textContent = I18N[lang].shotNoQr;
+  }
+
+  function wireUploadZone(zoneId, inputId, handler) {
+    const zone = $(zoneId), input = $(inputId);
+    zone.addEventListener("click", (e) => {
+      if (e.target !== input) input.click();
+    });
+    zone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
+    });
+    input.addEventListener("change", () => handler(input.files[0]));
+    for (const ev of ["dragenter", "dragover"]) {
+      zone.addEventListener(ev, (e) => {
+        e.preventDefault(); zone.classList.add("drag-over");
+      });
+    }
+    for (const ev of ["dragleave", "drop"]) {
+      zone.addEventListener(ev, (e) => {
+        e.preventDefault(); zone.classList.remove("drag-over");
+      });
+    }
+    zone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files &&
+        e.dataTransfer.files[0];
+      if (file) handler(file);
+    });
   }
 
   async function importFeedFile(event) {
@@ -1222,6 +1329,7 @@ if (typeof document !== "undefined") {
     });
     $("urlInput").placeholder = I18N[lang].urlPh;
     $("textInput").placeholder = I18N[lang].textPh;
+    $("shotText").placeholder = I18N[lang].shotTextPh;
     $("langToggle").textContent = lang === "ar" ? "English" : "العربية";
     if (!lastResult) bootLog();
     else render(lastResult);
@@ -1232,7 +1340,12 @@ if (typeof document !== "undefined") {
     tickClock(); setInterval(tickClock, 1000);
     runCounters();
     $("runBtn").addEventListener("click", run);
-    $("qrFile").addEventListener("change", decodeQrFile);
+    document.querySelectorAll(".mode-tab").forEach((tab) => {
+      tab.addEventListener("click", () =>
+        setMode(tab.getAttribute("data-mode")));
+    });
+    wireUploadZone("shotDrop", "shotFile", handleShotFile);
+    wireUploadZone("qrDrop", "qrFile", handleQrFile);
     $("feedFile").addEventListener("change", importFeedFile);
     try {
       const saved = Number(localStorage.getItem("phishguard-feed-count"));
@@ -1247,6 +1360,7 @@ if (typeof document !== "undefined") {
       () => applyLang(lang === "ar" ? "en" : "ar"));
     for (const key of Object.keys(SAMPLES)) {
       $("sample-" + key).addEventListener("click", () => {
+        setMode("link");
         $("urlInput").value = SAMPLES[key].url;
         $("textInput").value = SAMPLES[key].text;
         run();

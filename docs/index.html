@@ -66,29 +66,66 @@
 
     <div class="console-grid">
       <div class="input-col">
-        <label class="fld"><span class="fld-label mono" data-i18n="urlLabel">SUSPICIOUS URL</span>
-          <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.top/login">
-        </label>
-        <label class="fld"><span class="fld-label mono" data-i18n="textLabel">MESSAGE TEXT · SMS / WHATSAPP / EMAIL</span>
-          <textarea id="textInput" rows="4" spellcheck="false" placeholder="Paste the message you received…"></textarea>
-        </label>
-        <label class="fld"><span class="fld-label mono" data-i18n="phoneLabel">PHONE NUMBER · CALLER / SENDER</span>
-          <input id="phoneInput" type="tel" inputmode="tel" autocomplete="off" spellcheck="false" placeholder="+971 5x xxx xxxx · 999 · 8001700">
-        </label>
-        <label class="fld"><span class="fld-label mono" data-i18n="qrLabel">QR CODE · UPLOAD IMAGE OR PASTE PAYLOAD</span>
-          <input id="qrFile" type="file" accept="image/*">
-          <textarea id="qrInput" rows="2" spellcheck="false" placeholder="https://… (decoded QR payload)"></textarea>
-          <span class="fld-hint mono" id="qrStatus"></span>
-        </label>
-        <label class="fld"><span class="fld-label mono" data-i18n="feedLabel">THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)</span>
-          <input id="feedFile" type="file" accept=".txt,.csv,text/plain,text/csv">
-          <span class="fld-hint mono" id="feedStatus"></span>
-        </label>
+        <div class="mode-tabs" role="tablist" aria-label="Input mode">
+          <button class="mode-tab is-active" type="button" role="tab" aria-selected="true" data-mode="link"><span class="mode-ico" aria-hidden="true">🔗</span><span data-i18n="tabLink">Link / Message</span></button>
+          <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="shot"><span class="mode-ico" aria-hidden="true">📷</span><span data-i18n="tabShot">Screenshot</span></button>
+          <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="qr"><span class="mode-ico" aria-hidden="true">▦</span><span data-i18n="tabQr">QR Code</span></button>
+          <button class="mode-tab" type="button" role="tab" aria-selected="false" data-mode="phone"><span class="mode-ico" aria-hidden="true">📞</span><span data-i18n="tabPhone">Phone</span></button>
+        </div>
+
+        <div class="mode-panel" id="panel-link" role="tabpanel">
+          <label class="fld"><span class="fld-label mono" data-i18n="urlLabel">SUSPICIOUS URL</span>
+            <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.top/login">
+          </label>
+          <label class="fld"><span class="fld-label mono" data-i18n="textLabel">MESSAGE TEXT · SMS / WHATSAPP / EMAIL</span>
+            <textarea id="textInput" rows="4" spellcheck="false" placeholder="Paste the message you received…"></textarea>
+          </label>
         <div class="sample-row">
           <button class="chip chip-red" id="sample-lure" type="button" data-i18n="sampleLure">Fake bank lure</button>
           <button class="chip chip-red" id="sample-salik" type="button" data-i18n="sampleSalik">Fake Salik SMS</button>
           <button class="chip chip-green" id="sample-legit" type="button" data-i18n="sampleLegit">Legitimate bank site</button>
         </div>
+        </div>
+
+        <div class="mode-panel" id="panel-shot" role="tabpanel" hidden>
+          <div class="upload-zone" id="shotDrop" tabindex="0" role="button" aria-label="Upload screenshot">
+            <input id="shotFile" type="file" accept="image/*" hidden>
+            <span class="upload-ico" aria-hidden="true">📷</span>
+            <b data-i18n="shotUpload">Upload screenshot</b>
+            <span class="upload-sub" data-i18n="shotUploadSub">Tap to choose an image, or drag &amp; drop it here</span>
+            <img class="upload-preview" id="shotPreview" alt="" hidden>
+          </div>
+          <span class="fld-hint mono" id="shotStatus"></span>
+          <label class="fld"><span class="fld-label mono" data-i18n="shotTextLabel">TEXT VISIBLE IN SCREENSHOT</span>
+            <textarea id="shotText" rows="4" spellcheck="false" placeholder="Type or paste the text shown in the screenshot…"></textarea>
+          </label>
+          <p class="mode-hint" data-i18n="shotHint">Honest note: this browser edition does not run OCR. If the screenshot contains a QR code it is decoded automatically; otherwise type or paste the visible text and the analysis runs on it, including any link inside.</p>
+        </div>
+
+        <div class="mode-panel" id="panel-qr" role="tabpanel" hidden>
+          <div class="upload-zone" id="qrDrop" tabindex="0" role="button" aria-label="Upload QR code image">
+            <input id="qrFile" type="file" accept="image/*" hidden>
+            <span class="upload-ico" aria-hidden="true">▦</span>
+            <b data-i18n="qrUpload">Upload QR code image</b>
+            <span class="upload-sub" data-i18n="qrUploadSub">Tap to choose an image, or drag &amp; drop it here — decoded locally, never uploaded</span>
+            <img class="upload-preview" id="qrPreview" alt="" hidden>
+          </div>
+          <label class="fld"><span class="fld-label mono" data-i18n="qrLabel">QR CODE · DECODED PAYLOAD</span>
+            <textarea id="qrInput" rows="2" spellcheck="false" placeholder="https://… (decoded QR payload)"></textarea>
+            <span class="fld-hint mono" id="qrStatus"></span>
+          </label>
+        </div>
+
+        <div class="mode-panel" id="panel-phone" role="tabpanel" hidden>
+          <label class="fld"><span class="fld-label mono" data-i18n="phoneLabel">PHONE NUMBER · CALLER / SENDER</span>
+            <input id="phoneInput" type="tel" inputmode="tel" autocomplete="off" spellcheck="false" placeholder="+971 5x xxx xxxx · 999 · 8001700">
+          </label>
+          <p class="mode-hint" data-i18n="phoneHint">Checks official UAE helplines, premium-rate patterns and lookalike numbers.</p>
+        </div>
+        <label class="fld"><span class="fld-label mono" data-i18n="feedLabel">THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)</span>
+          <input id="feedFile" type="file" accept=".txt,.csv,text/plain,text/csv">
+          <span class="fld-hint mono" id="feedStatus"></span>
+        </label>
         <button class="btn btn-gold btn-run" id="runBtn" type="button">
           <span data-i18n="run">RUN ANALYSIS</span><span class="mono" aria-hidden="true"> ⏎</span>
         </button>

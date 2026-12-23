@@ -353,3 +353,31 @@ a{color:var(--cyan)}
 .fld-hint{display:block;margin-top:6px;font-size:.72rem;color:var(--muted);overflow-wrap:anywhere}
 .fld input[type=file]{padding:10px 14px;color:var(--muted);font-size:.85rem}
 .fld input[type=file]::file-selector-button{background:rgba(245,185,66,.14);color:var(--gold);border:1px solid rgba(245,185,66,.45);border-radius:8px;padding:7px 12px;margin-inline-end:10px;cursor:pointer;min-height:36px}
+
+/* ---------- INPUT MODE TABS + UPLOAD ZONES ---------- */
+.mode-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+.mode-tab{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:rgba(10,22,44,.82);border:1px solid rgba(140,185,255,.35);border-radius:12px;
+  color:#cfe0ff;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;padding:8px 4px;transition:.2s}
+.mode-tab .mode-ico{font-size:1.3rem;line-height:1}
+.mode-tab:hover{border-color:var(--gold);color:#fff}
+.mode-tab.is-active{background:linear-gradient(180deg,rgba(246,196,83,.28),rgba(246,196,83,.1));
+  border-color:var(--gold);color:#ffe9b0;box-shadow:0 0 22px rgba(246,196,83,.28)}
+.mode-panel[hidden]{display:none}
+.upload-zone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;
+  border:2px dashed rgba(246,196,83,.55);border-radius:14px;background:rgba(246,196,83,.05);
+  padding:26px 16px;margin-bottom:14px;cursor:pointer;transition:.2s;min-height:150px}
+.upload-zone:hover,.upload-zone:focus-visible,.upload-zone.drag-over{border-color:var(--gold);
+  background:rgba(246,196,83,.12);box-shadow:0 0 26px rgba(246,196,83,.22);outline:none}
+.upload-ico{font-size:2.4rem;line-height:1}
+.upload-zone b{font-size:1.05rem;color:#ffe9b0}
+.upload-sub{color:var(--muted);font-size:.85rem;max-width:340px}
+.upload-preview{max-width:100%;max-height:220px;border-radius:10px;border:1px solid var(--border);margin-top:8px}
+.upload-preview[hidden]{display:none}
+.mode-hint{color:var(--muted);font-size:.86rem;line-height:1.6;margin:0 0 16px}
+@media(max-width:720px){
+  .mode-tabs{grid-template-columns:repeat(4,1fr);gap:6px}
+  .mode-tab{min-height:64px;font-size:.72rem;padding:8px 2px}
+  .mode-tab .mode-ico{font-size:1.45rem}
+  .upload-zone{min-height:170px;padding:24px 14px}
+}
