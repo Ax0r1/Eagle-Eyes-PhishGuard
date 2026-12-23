@@ -16,7 +16,7 @@ honestly — including where it is weak.
 - **Case set:** `data/eval_cases.json` — 132 hand-labelled cases
   (63 phishing, 23 suspicious, 46 benign) covering URL impersonation
   including UAE brands, legitimate sites, Arabic (incl. Gulf dialect) /
-  Persian / English scam messages, Gulf scam families (delivery/customs
+  English scam messages, Gulf scam families (delivery/customs
   fees, Salik/Darb/RTA/police fines, bank freeze/KYC, UAE PASS /
   Emirates ID expiry, telecom points, investment doubling, WhatsApp
   task scams, prizes, DEWA disconnection, school/visa fees, charity

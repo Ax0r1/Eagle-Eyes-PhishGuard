@@ -10,7 +10,7 @@ endpoint**, with **Claude (Anthropic)**, with **both at the same time**, or
 with **no API key at all** in deterministic mode.
 
 Built Arabic-first for the UAE fraud landscape — local bank, telecom,
-delivery and government impersonation, Arabic/Persian/English lures and
+delivery and government impersonation, Arabic/English lures and
 recruitment scams — with a bilingual (Arabic RTL / English) web
 dashboard, a Chrome extension, domain intelligence and an honest,
 reproducible evaluation harness (132 labelled cases incl. hard negatives;
@@ -34,7 +34,7 @@ see `docs/evaluation.md` for numbers and honest caveats).
 | Threat Intel | Known-bad URL/domain matching from operator-supplied local feeds (txt/CSV/URLhaus format) |
 | Deep Scan | SSRF-safe page inspection: credential/card/OTP forms, cross-host form posts, hidden redirects — no JS, no form submission |
 | Domain Intel | Opt-in DNS, TLS certificate and domain-age (RDAP) checks with SSRF protections; never fetches the suspicious page |
-| Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic/Persian) |
+| Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic) |
 | Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
 | Consensus & Risk | Deterministic evidence (60%) + LLM opinions (40%); agreement raises confidence, disagreement falls back to the evidence |
 | Reporter | Explainable report with evidence, indicators and a recommended action |

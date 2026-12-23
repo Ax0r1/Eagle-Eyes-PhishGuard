@@ -94,8 +94,7 @@ Design principles:
 
 Components delivered: multi-agent backend and HTTP API, bilingual
 RTL web dashboard, Manifest V3 Chrome extension with offline fallback
-and in-page warning banner, screenshot OCR ingestion (Arabic/Persian/
-English), CLI, Docker image, CI with lint and tests, and a labelled
+and in-page warning banner, screenshot OCR ingestion (Arabic/English), CLI, Docker image, CI with lint and tests, and a labelled
 evaluation harness (`scripts/evaluate.py`, results in
 `docs/evaluation.md`).
 
@@ -106,7 +105,7 @@ evaluation harness (`scripts/evaluate.py`, results in
    agents anchor the verdict, so a fooled or unavailable model cannot
    silently flip a decision.
 2. **Arabic-first detection.** Urgency, credential, payment and
-   recruitment-fraud signals in Arabic (and Persian), UAE brand
+   recruitment-fraud signals in Arabic, UAE brand
    impersonation (banks, Emirates Post, Aramex, etisalat, UAE PASS),
    and an RTL bilingual interface — not a translated afterthought.
 3. **Every channel, one verdict.** URL structure, email authentication

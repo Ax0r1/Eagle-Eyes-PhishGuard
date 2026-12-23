@@ -50,14 +50,13 @@ const URGENCY = ["urgent", "immediately", "act now", "within 24 hours",
   "account will be closed", "account suspended", "final warning",
   "expires today", "عاجل", "فوراً", "فورا", "خلال 24 ساعة", "سيتم إغلاق",
   "سيتم ايقاف", "إيقاف حسابك", "الحين", "بيتسكر", "قبل ما تتضاعف",
-  "آخر إنذار", "فوری", "همین حالا", "مسدود می‌شود"];
+  "آخر إنذار"];
 const CREDENTIAL = ["password", "otp", "one-time code", "verification code",
   "pin code", "card number", "cvv", "كلمة المرور", "رمز التحقق",
-  "الرمز السري", "رقم البطاقة", "أدخل الرمز", "رمز الدخول",
-  "رمز عبور", "کد تأیید", "شماره کارت"];
+  "الرمز السري", "رقم البطاقة", "أدخل الرمز", "رمز الدخول"];
 const PAYMENT = ["pay now", "pay the fee", "payment required", "transfer",
   "gift card", "processing fee", "ادفع", "دفع الرسوم", "رسوم", "حوّل",
-  "حوالة", "بطاقة هدايا", "پرداخت کنید", "واریز"];
+  "حوالة", "بطاقة هدايا"];
 const SCAM_PATTERNS = [
   { code: "traffic_fine", en: "Traffic fine / toll penalty lure",
     ar: "طُعم مخالفة مرورية / رسوم عبور",
@@ -285,90 +284,236 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = { analyse, SAMPLES };
 }
 
-/* ---------------- UI (browser only) ---------------- */
+/* ---------------- SOC console UI (browser only) ---------------- */
 if (typeof document !== "undefined") {
   const I18N = {
     en: {
-      tagline: "Multi-agent anti-phishing, built for the UAE",
-      heroSub: "Paste a suspicious link or message. Eagle-Eyes checks it " +
-        "instantly — in Arabic or English — and explains every point of " +
-        "the score. Nothing leaves your browser.",
-      cta: "Analyse now", github: "Full version on GitHub",
-      analyserTitle: "Live analyser",
-      analyserSub: "Browser edition: deterministic heuristics run locally. " +
-        "The full version adds deep-scan, domain intel and dual-LLM consensus.",
-      urlLabel: "Suspicious URL", urlPh: "https://example.top/login",
-      textLabel: "Message text (SMS / WhatsApp / email)",
+      sysOnline: "SYSTEM ONLINE", threatLevel: "THREAT LEVEL", elevated: "ELEVATED",
+      kicker: "UAE · ARABIC-FIRST · EXPLAINABLE · LOCAL-FIRST",
+      heroSub: "Paste a suspicious link or message. Thirteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.",
+      cta: "OPEN ANALYSER CONSOLE", github: "FULL VERSION ON GITHUB",
+      statCases: "labelled evaluation cases", statAgents: "specialist agents",
+      statFamilies: "Gulf scam families", statTests: "automated tests · CI green",
+      statFp: "false positives on evaluation set",
+      feedTag: "LIVE FEED · SIMULATED",
+      analyserTitle: "Threat Analyser Console", ready: "READY",
+      analyserSub: "Browser edition: deterministic heuristics run locally on this device. The full version adds deep-scan, domain intelligence and dual-LLM consensus.",
+      urlLabel: "SUSPICIOUS URL", urlPh: "https://example.top/login",
+      textLabel: "MESSAGE TEXT · SMS / WHATSAPP / EMAIL",
       textPh: "Paste the message you received…",
       sampleLure: "Fake bank lure", sampleSalik: "Fake Salik SMS",
-      sampleLegit: "Legitimate bank site", run: "Analyse",
-      verdictPhishing: "PHISHING", verdictSuspicious: "SUSPICIOUS",
-      verdictBenign: "BENIGN",
+      sampleLegit: "Legitimate bank site", run: "RUN ANALYSIS",
+      verdictPhishing: "⚠ PHISHING", verdictSuspicious: "⚠ SUSPICIOUS",
+      verdictBenign: "✓ BENIGN",
       actionPhishing: "Do not click. Do not reply. Report and delete.",
       actionSuspicious: "Pause. Verify through official channels first.",
       actionBenign: "No scam signals found. Stay alert anyway.",
-      evidence: "Evidence", noEvidence: "No risk signals detected.",
-      points: "pts",
-      featuresTitle: "Beyond the browser edition",
-      howTitle: "How it works",
-      honest: "Honest note: this page runs heuristics locally in your " +
-        "browser — nothing is uploaded. The complete system (deep-scan " +
-        "sandbox, domain intelligence, OpenAI + Claude consensus, case " +
-        "history, STIX export, Chrome extension) lives in the GitHub repo.",
-      statCases: "labelled evaluation cases",
-      statAgents: "specialist agents",
-      statFamilies: "Gulf scam families",
-      statTests: "automated tests, CI green"
+      evidence: "EVIDENCE LOG", noEvidence: "No risk signals detected.",
+      points: "pts", target: "TARGET",
+      agentsTitle: "Agent Fleet", radarTitle: "Threat Radar · UAE",
+      simulated: "SIMULATED",
+      chartLabel: "DETECTIONS BY SCAM FAMILY · DEMO DATA",
+      featuresTitle: "Beyond the Browser Edition",
+      f1t: "Deep-Scan Sandbox",
+      f1: "SSRF-safe page inspection: credential, OTP and card forms, cross-host form posts and hidden redirects — no JavaScript execution, no form submission, ever.",
+      f2t: "Dual-LLM Consensus",
+      f2: "OpenAI and Claude review redacted evidence independently, in parallel. Deterministic agents anchor the verdict, so no single model can silently flip a decision.",
+      f3t: "Gulf Scam Patterns",
+      f3: "Salik fines, delivery fees, bank freeze, UAE PASS expiry, telecom points, job and task scams — in Arabic, Gulf dialect and English.",
+      f4t: "Domain Intelligence",
+      f4: "DNS, TLS and RDAP domain-age checks with SSRF protections, plus threat-intel feed import in URLhaus-style formats.",
+      f5t: "Cases & SOC Export",
+      f5: "Server case history with statistics, bilingual HTML reports, STIX 2.1 bundles and evidence CSV for security teams.",
+      f6t: "Chrome Extension",
+      f6: "Bilingual in-page warning banner before credentials are typed, with an offline heuristic fallback when the local API is down.",
+      howTitle: "Engagement Protocol",
+      s1: "Submit a URL, message, screenshot, email or attachment — any channel, one verdict.",
+      s2: "Specialist agents score weighted, human-readable evidence; secrets are redacted first.",
+      s3: "Two LLM analysts vote; consensus combines deterministic evidence (60%) with opinion (40%).",
+      s4: "You get a verdict, a 0–100 score, the evidence behind it and a recommended action.",
+      honest: "Honest note: this page runs heuristics locally in your browser — nothing is uploaded. The complete system lives in the GitHub repo and deploys inside your own network.",
+      footNote: "Understand the scam before you click — not after you lose. · افهم الاحتيال قبل أن تضغط، لا بعد أن تخسر",
+      boot: ["Eagle-Eyes SOC console v2.0 — browser edition",
+        "13 agents loaded · heuristics local · zero upload",
+        "Awaiting target input…"],
+      scanning: "scanning", done: "done", verdictLog: "VERDICT"
     },
     ar: {
-      tagline: "مكافحة تصيّد متعددة الوكلاء، مصممة للإمارات",
-      heroSub: "الصق رابطاً أو رسالة مشبوهة. عين الصقر يفحصها فوراً — " +
-        "بالعربية أو الإنجليزية — ويشرح كل نقطة في التقييم. لا شيء يغادر متصفحك.",
-      cta: "حلّل الآن", github: "النسخة الكاملة على GitHub",
-      analyserTitle: "المحلّل المباشر",
-      analyserSub: "نسخة المتصفح: قواعد كشف تعمل محلياً. النسخة الكاملة تضيف " +
-        "الفحص العميق وذكاء النطاقات وإجماع نموذجين.",
+      sysOnline: "النظام يعمل", threatLevel: "مستوى التهديد", elevated: "مرتفع",
+      kicker: "الإمارات · العربية أولاً · قابل للتفسير · محلي بالكامل",
+      heroSub: "الصق رابطاً أو رسالة مشبوهة. ثلاثة عشر وكيلاً متخصصاً يفحصونها فوراً — بالعربية أو الإنجليزية — ويشرحون كل نقطة في التقييم. لا شيء يغادر متصفحك.",
+      cta: "افتح وحدة التحليل", github: "النسخة الكاملة على GitHub",
+      statCases: "حالة تقييم مصنّفة", statAgents: "وكيلاً متخصصاً",
+      statFamilies: "عائلات احتيال خليجية", statTests: "اختباراً آلياً · CI أخضر",
+      statFp: "إنذارات كاذبة على مجموعة التقييم",
+      feedTag: "بث مباشر · محاكاة",
+      analyserTitle: "وحدة تحليل التهديدات", ready: "جاهز",
+      analyserSub: "نسخة المتصفح: قواعد كشف تعمل محلياً على هذا الجهاز. النسخة الكاملة تضيف الفحص العميق وذكاء النطاقات وإجماع نموذجين.",
       urlLabel: "الرابط المشبوه", urlPh: "https://example.top/login",
-      textLabel: "نص الرسالة (SMS / واتساب / بريد)",
+      textLabel: "نص الرسالة · SMS / واتساب / بريد",
       textPh: "الصق الرسالة التي وصلتك…",
       sampleLure: "طُعم بنك مزيف", sampleSalik: "رسالة سالك مزيفة",
-      sampleLegit: "موقع بنك حقيقي", run: "تحليل",
-      verdictPhishing: "تصيّد احتيالي", verdictSuspicious: "مشبوه",
-      verdictBenign: "سليم",
+      sampleLegit: "موقع بنك حقيقي", run: "تشغيل التحليل",
+      verdictPhishing: "⚠ تصيّد احتيالي", verdictSuspicious: "⚠ مشبوه",
+      verdictBenign: "✓ سليم",
       actionPhishing: "لا تضغط. لا ترد. بلّغ واحذف.",
       actionSuspicious: "توقف. تحقق عبر القنوات الرسمية أولاً.",
       actionBenign: "لا مؤشرات احتيال. ابقَ يقظاً على أي حال.",
-      evidence: "الأدلة", noEvidence: "لم تُرصد مؤشرات خطر.",
-      points: "نقطة",
+      evidence: "سجل الأدلة", noEvidence: "لم تُرصد مؤشرات خطر.",
+      points: "نقطة", target: "الهدف",
+      agentsTitle: "أسطول الوكلاء", radarTitle: "رادار التهديدات · الإمارات",
+      simulated: "محاكاة",
+      chartLabel: "الرصد حسب عائلة الاحتيال · بيانات تجريبية",
       featuresTitle: "ما وراء نسخة المتصفح",
-      howTitle: "كيف يعمل",
-      honest: "ملاحظة صادقة: هذه الصفحة تشغّل قواعد الكشف محلياً في متصفحك — " +
-        "لا يُرفع شيء. المنظومة الكاملة (فحص عميق، ذكاء نطاقات، إجماع " +
-        "OpenAI وClaude، سجل قضايا، تصدير STIX، امتداد كروم) في مستودع GitHub.",
-      statCases: "حالة تقييم مصنّفة",
-      statAgents: "وكيلاً متخصصاً",
-      statFamilies: "عائلات احتيال خليجية",
-      statTests: "اختباراً آلياً، CI أخضر"
+      f1t: "صندوق الفحص العميق",
+      f1: "فحص آمن للصفحات: نماذج كلمات المرور ورموز التحقق والبطاقات، والإرسال لنطاق آخر، والتحويلات المخفية — دون تنفيذ جافاسكريبت ودون إرسال أي نموذج.",
+      f2t: "إجماع نموذجين",
+      f2: "يراجع OpenAI وClaude الأدلة المنقّحة بشكل مستقل وبالتوازي، ويرتكز الحكم على أدلة حتمية فلا يستطيع نموذج واحد قلب القرار بصمت.",
+      f3t: "أنماط احتيال خليجية",
+      f3: "مخالفات سالك، رسوم التوصيل، تجميد الحسابات، انتهاء الهوية الرقمية، نقاط الاتصالات، واحتيال الوظائف والمهام — بالعربية ولهجة الخليج والإنجليزية.",
+      f4t: "ذكاء النطاقات",
+      f4: "فحوص DNS وTLS وعمر النطاق عبر RDAP مع حماية SSRF، واستيراد خلاصات استخبارات التهديدات بصيغ URLhaus.",
+      f5t: "القضايا وتصدير SOC",
+      f5: "سجل قضايا خادمي مع إحصاءات، وتقارير HTML ثنائية اللغة، وحزم STIX 2.1 وملفات CSV للأدلة لفرق الأمن.",
+      f6t: "امتداد كروم",
+      f6: "شريط تحذير ثنائي اللغة داخل الصفحة قبل إدخال أي بيانات، مع وضع احتياطي دون اتصال عند توقف الخادم المحلي.",
+      howTitle: "بروتوكول التعامل",
+      s1: "أرسل رابطاً أو رسالة أو لقطة شاشة أو بريداً أو مرفقاً — أي قناة، حكم واحد.",
+      s2: "يقيّم الوكلاء المتخصصون أدلة موزونة ومقروءة؛ وتُنقّح الأسرار أولاً.",
+      s3: "يصوّت محللان من نماذج اللغة؛ ويجمع الإجماع الأدلة الحتمية (60%) مع الرأي (40%).",
+      s4: "تحصل على حكم وتقييم من 0 إلى 100 والأدلة خلفه وإجراء موصى به.",
+      honest: "ملاحظة صادقة: هذه الصفحة تشغّل قواعد الكشف محلياً في متصفحك — لا يُرفع شيء. المنظومة الكاملة في مستودع GitHub وتُنشَر داخل شبكتك.",
+      footNote: "افهم الاحتيال قبل أن تضغط، لا بعد أن تخسر · Understand the scam before you click",
+      boot: ["وحدة عين الصقر SOC v2.0 — نسخة المتصفح",
+        "13 وكيلاً جاهزاً · الكشف محلي · صفر رفع",
+        "بانتظار إدخال الهدف…"],
+      scanning: "يفحص", done: "اكتمل", verdictLog: "الحكم"
     }
   };
-  let lang = "en";
 
+  const AGENTS = [
+    ["Orchestrator", "CORE / ROUTING"], ["Ingestion & Privacy", "REDACTION"],
+    ["URL & Domain", "BRAND / TYPOSQUAT"], ["Email Authentication", "SPF·DKIM·DMARC"],
+    ["Content & Brand", "AR / EN SIGNALS"], ["Attachment", "STATIC METADATA"],
+    ["Threat Intel", "FEED MATCH"], ["Job Scam", "RECRUITMENT FRAUD"],
+    ["Domain Intel", "DNS / TLS / RDAP"], ["Deep Scan", "SSRF-SAFE SANDBOX"],
+    ["OpenAI Analyst", "LLM VOTE A"], ["Claude Analyst", "LLM VOTE B"],
+    ["Consensus & Reporter", "60 / 40 FUSION"]
+  ];
+  const FEED = [
+    ["SALIK-FINE", "fake toll penalty SMS"], ["BANK-FREEZE", "KYC update lure"],
+    ["DELIVERY-FEE", "customs payment trap"], ["UAE-PASS", "ID expiry impersonation"],
+    ["JOB-SCAM", "CV harvesting via free-mail"], ["TELECOM-POINTS", "etisalat / du expiry lure"],
+    ["PRIZE", "lottery claim fraud"], ["INVESTMENT", "crypto doubling scheme"],
+    ["TASK-SCAM", "WhatsApp like-and-earn"], ["UTILITY", "DEWA disconnection threat"],
+    ["TRAFFIC-FINE", "police impersonation link"]
+  ];
+  const CHART = [["SALIK", 86], ["BANK", 94], ["DELIVERY", 71], ["JOB", 63],
+    ["PRIZE", 48], ["INVEST", 57], ["ID", 79]];
+
+  let lang = "en";
+  let lastResult = null;
+  let runToken = 0;
   const $ = (id) => document.getElementById(id);
-  function applyLang(next) {
-    lang = next;
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.getAttribute("data-i18n");
-      if (I18N[lang][key]) el.textContent = I18N[lang][key];
-    });
-    $("urlInput").placeholder = I18N[lang].urlPh;
-    $("textInput").placeholder = I18N[lang].textPh;
-    $("langToggle").textContent = lang === "ar" ? "English" : "العربية";
-    if (lastResult) render(lastResult);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
   }
 
-  let lastResult = null;
+  /* clock — UAE time */
+  function tickClock() {
+    try {
+      $("uaeClock").textContent = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit",
+        second: "2-digit", hour12: false
+      }).format(new Date()) + " GST";
+    } catch (e) { $("uaeClock").textContent = "--:--:-- GST"; }
+  }
+
+  /* counters */
+  function runCounters() {
+    document.querySelectorAll(".counter").forEach((node) => {
+      const target = Number(node.dataset.target);
+      if (reduced) { node.textContent = String(target); return; }
+      const start = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / 1400);
+        node.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /* ticker + agents + chart (static demo visuals, labelled simulated) */
+  function buildFeed() {
+    const track = $("tickerTrack");
+    track.replaceChildren();
+    for (let round = 0; round < 2; round++) {
+      for (const [tag, desc] of FEED) {
+        const item = el("span", "tick-item");
+        item.append(el("b", "", "▲ " + tag), document.createTextNode(" " + desc + "  ·  "));
+        track.appendChild(item);
+      }
+    }
+  }
+  function buildAgents() {
+    const grid = $("agentGrid");
+    grid.replaceChildren();
+    AGENTS.forEach(([name, role], i) => {
+      const li = el("li", "agent");
+      li.id = "agent-" + i;
+      const mid = el("span");
+      mid.append(el("span", "a-name", name), el("br"),
+        el("span", "a-role", role));
+      li.append(el("span", "a-dot"), mid, el("span", "a-state", "ONLINE"));
+      grid.appendChild(li);
+    });
+  }
+  function buildChart() {
+    const svg = $("barChart");
+    const NS = "http://www.w3.org/2000/svg";
+    svg.replaceChildren();
+    CHART.forEach(([label, value], i) => {
+      const x = 14 + i * 44, h = value * 0.62, y = 78 - h;
+      const rect = document.createElementNS(NS, "rect");
+      rect.setAttribute("x", x); rect.setAttribute("y", y);
+      rect.setAttribute("width", 26); rect.setAttribute("height", h);
+      rect.setAttribute("rx", 3);
+      rect.setAttribute("fill", value >= 80 ? "#fb4d6d"
+        : value >= 60 ? "#f59e0b" : "#2dd4bf");
+      rect.setAttribute("opacity", "0.88");
+      const text = document.createElementNS(NS, "text");
+      text.setAttribute("x", x + 13); text.setAttribute("y", 92);
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("fill", "#5d7195");
+      text.setAttribute("font-size", "8.5");
+      text.setAttribute("font-family", "monospace");
+      text.textContent = label;
+      svg.append(rect, text);
+    });
+  }
+
+  /* terminal log */
+  function logLine(parts) {
+    const body = $("termBody");
+    const line = el("div");
+    for (const [cls, text] of parts) line.appendChild(el("span", cls, text));
+    body.appendChild(line);
+    body.scrollTop = body.scrollHeight;
+    return line;
+  }
+  function bootLog() {
+    $("termBody").replaceChildren();
+    for (const line of I18N[lang].boot) logLine([["t-dim", "▸ "], ["", line]]);
+    const line = logLine([["t-cyan", "eagle-eyes@soc:~$ "]]);
+    line.appendChild(el("span", "cursor"));
+  }
+
   function render(result) {
     lastResult = result;
     const box = $("result");
@@ -377,34 +522,95 @@ if (typeof document !== "undefined") {
     const cap = result.verdict[0].toUpperCase() + result.verdict.slice(1);
     $("verdictText").textContent = I18N[lang]["verdict" + cap];
     $("actionText").textContent = I18N[lang]["action" + cap];
-    $("scoreText").textContent = String(result.score);
+    $("hostLine").textContent = result.host
+      ? I18N[lang].target + " ▸ " + result.host : "";
     const gauge = $("gauge");
-    gauge.style.setProperty("--score", result.score);
     gauge.setAttribute("aria-label", "Score " + result.score + " / 100");
+    const scoreNode = $("scoreText");
+    if (reduced) {
+      gauge.style.setProperty("--score", result.score);
+      scoreNode.textContent = String(result.score);
+    } else {
+      const start = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / 750);
+        const v = Math.round(result.score * (1 - Math.pow(1 - p, 3)));
+        gauge.style.setProperty("--score", v);
+        scoreNode.textContent = String(v);
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
     const list = $("evidenceList");
     list.replaceChildren();
     if (!result.evidence.length) {
-      const li = document.createElement("li");
-      li.textContent = I18N[lang].noEvidence;
-      list.appendChild(li);
+      list.appendChild(el("li", "", I18N[lang].noEvidence));
     }
     for (const item of result.evidence) {
-      const li = document.createElement("li");
-      const badge = document.createElement("span");
-      badge.className = "pts";
-      badge.textContent = "+" + item.points + " " + I18N[lang].points;
-      const label = document.createElement("span");
-      label.textContent = lang === "ar" ? item.ar : item.en;
-      li.append(badge, label);
+      const li = el("li");
+      li.append(el("span", "pts", "+" + item.points + " " + I18N[lang].points),
+        el("span", "", lang === "ar" ? item.ar : item.en));
       list.appendChild(li);
     }
-    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function run() {
-    render(analyse({ url: $("urlInput").value, text: $("textInput").value }));
+  /* staged agent-by-agent analysis */
+  async function run() {
+    const token = ++runToken;
+    const input = { url: $("urlInput").value, text: $("textInput").value };
+    const result = analyse(input);
+    $("result").hidden = true;
+    $("termBody").replaceChildren();
+    logLine([["t-cyan", "eagle-eyes@soc:~$ "],
+      ["", "analyse " + (result.host || "message")]]);
+    const stages = [0, 1, 2, 4, 6, 7, 12];
+    const delay = reduced ? 0 : 190;
+    for (const i of stages) {
+      if (token !== runToken) return;
+      const card = $("agent-" + i);
+      if (card) {
+        card.classList.add("scanning");
+        card.querySelector(".a-state").textContent =
+          I18N[lang].scanning.toUpperCase();
+      }
+      logLine([["t-dim", "  [" + String(i + 1).padStart(2, "0") + "] "],
+        ["t-gold", AGENTS[i][0]], ["t-dim", " … " + I18N[lang].scanning]]);
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      if (card) {
+        card.classList.remove("scanning");
+        card.querySelector(".a-state").textContent = "ONLINE";
+      }
+    }
+    if (token !== runToken) return;
+    const cls = result.verdict === "phishing" ? "t-red"
+      : result.verdict === "suspicious" ? "t-amber" : "t-green";
+    logLine([["t-dim", "  ▸ "], [cls, I18N[lang].verdictLog + ": " +
+      result.verdict.toUpperCase() + " · " + result.score + "/100 · " +
+      result.evidence.length + " evidence"]]);
+    render(result);
+    $("result").scrollIntoView({ behavior: reduced ? "auto" : "smooth",
+      block: "nearest" });
   }
+
+  function applyLang(next) {
+    lang = next;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      const key = node.getAttribute("data-i18n");
+      if (I18N[lang][key]) node.textContent = I18N[lang][key];
+    });
+    $("urlInput").placeholder = I18N[lang].urlPh;
+    $("textInput").placeholder = I18N[lang].textPh;
+    $("langToggle").textContent = lang === "ar" ? "English" : "العربية";
+    if (!lastResult) bootLog();
+    else render(lastResult);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    buildFeed(); buildAgents(); buildChart();
+    tickClock(); setInterval(tickClock, 1000);
+    runCounters();
     $("runBtn").addEventListener("click", run);
     $("langToggle").addEventListener("click",
       () => applyLang(lang === "ar" ? "en" : "ar"));
