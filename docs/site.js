@@ -198,6 +198,8 @@ function normalisePhone(raw) {
 function phoneEvidence(raw, add, check) {
   const { digits, hadPlus } = normalisePhone(raw);
   if (!digits) return;
+  let added = 0;
+  const addCounted = (...args) => { added++; add(...args); };
   const local = digits.startsWith("971") && digits.length >= 11
     ? "0" + digits.slice(3) : (digits.startsWith("0") ? digits : null);
   const intlRest = digits.startsWith("971") ? digits.slice(3) : null;
@@ -216,7 +218,7 @@ function phoneEvidence(raw, add, check) {
   for (const official of Object.keys(OFFICIAL_UAE)) {
     if (digits.length > official.length &&
         (digits.startsWith(official) || digits.endsWith(official))) {
-      add("official_number_lookalike", "phone", 50, "OWASP phishing indicators",
+      addCounted("official_number_lookalike", "phone", 50, "OWASP phishing indicators",
         "Number imitates an official UAE helpline",
         "الرقم يقلّد خط طوارئ إماراتياً رسمياً",
         digits + " embeds " + official + " but is not that number.",
@@ -225,7 +227,7 @@ function phoneEvidence(raw, add, check) {
     }
   }
   if (PREMIUM_PREFIXES.some((p) => digits.startsWith(p))) {
-    add("premium_rate_number", "phone", 45, "OWASP phishing indicators",
+    addCounted("premium_rate_number", "phone", 45, "OWASP phishing indicators",
       "Premium-rate / high-cost callback pattern",
       "نمط رقم عالي التكلفة / ردّ مدفوع",
       "Missed-call callback scams bill the victim per minute.",
@@ -233,26 +235,26 @@ function phoneEvidence(raw, add, check) {
   }
   if (digits.length < 7) {
     if (digits.length >= 3 && digits.length <= 5) {
-      add("unknown_short_code", "phone", 20, "UAE numbering plan",
+      addCounted("unknown_short_code", "phone", 20, "UAE numbering plan",
         "Unknown short code (not an official UAE helpline)",
         "رمز قصير غير معروف — ليس خط طوارئ رسمياً",
         "Official UAE short codes are 999, 998, 997 and 901.",
         "الرموز الرسمية هي 999 و998 و997 و901.");
     } else {
-      add("invalid_phone_length", "phone", 35, "ITU-T E.164",
+      addCounted("invalid_phone_length", "phone", 35, "ITU-T E.164",
         "Number too short to be a real subscriber number",
         "الرقم أقصر من أن يكون رقم مشترك حقيقي",
         digits.length + " digits.", digits.length + " أرقام.");
     }
   } else if (digits.length > 15) {
-    add("invalid_phone_length", "phone", 35, "ITU-T E.164",
+    addCounted("invalid_phone_length", "phone", 35, "ITU-T E.164",
       "Number longer than the E.164 maximum (15 digits)",
       "الرقم أطول من الحد الأقصى العالمي (15 رقماً)",
       digits.length + " digits.", digits.length + " أرقام.");
   }
   if (/(\d)\1{5,}/.test(digits) || digits.includes("1234567") ||
       digits.includes("7654321")) {
-    add("repeated_digit_padding", "phone", 20, "OWASP phishing indicators",
+    addCounted("repeated_digit_padding", "phone", 20, "OWASP phishing indicators",
       "Repeated or sequential digit padding",
       "حشو بأرقام مكررة أو متسلسلة",
       "Generated-looking numbers are used to evade blocklists.",
@@ -263,7 +265,7 @@ function phoneEvidence(raw, add, check) {
       check("Valid UAE mobile format (" + local.slice(0, 3) + " prefix)",
         "صيغة جوال إماراتي صحيحة (" + local.slice(0, 3) + ")");
     } else {
-      add("unknown_uae_mobile_prefix", "phone", 30, "UAE numbering plan",
+      addCounted("unknown_uae_mobile_prefix", "phone", 30, "UAE numbering plan",
         "UAE mobile prefix that is not allocated",
         "بادئة جوال إماراتية غير مخصصة",
         local.slice(0, 3) + " is not a known UAE mobile prefix (050/052/054/055/056/058).",
@@ -274,7 +276,7 @@ function phoneEvidence(raw, add, check) {
     check("Valid UAE landline format (" + local.slice(0, 2) + " area)",
       "صيغة خط أرضي إماراتي صحيحة (" + local.slice(0, 2) + ")");
   } else if (digits.startsWith("971") && digits.length >= 11) {
-    add("uae_number_format_mismatch", "phone", 35, "UAE numbering plan",
+    addCounted("uae_number_format_mismatch", "phone", 35, "UAE numbering plan",
       "Claims UAE country code but matches no UAE number format",
       "يدّعي رمز الإمارات لكنه لا يطابق أي صيغة إماراتية",
       "Neither a UAE mobile nor landline pattern.",
@@ -283,13 +285,21 @@ function phoneEvidence(raw, add, check) {
     check("International number — official UAE bodies do not call residents from foreign numbers about fines, accounts or IDs",
       "رقم دولي — الجهات الإماراتية الرسمية لا تتصل بالمقيمين من أرقام أجنبية بشأن الغرامات أو الحسابات أو الهوية");
     if (digits.length >= 11) {
-      add("foreign_number_uae_context", "phone", 15,
+      addCounted("foreign_number_uae_context", "phone", 15,
         "OWASP phishing indicators",
         "Foreign number in a UAE scam context",
         "رقم أجنبي في سياق احتيال إماراتي",
         "Verify via official channels before trusting the caller.",
         "تحقق عبر القنوات الرسمية قبل تصديق المتصل.");
     }
+  }
+  if (added === 0) {
+    addCounted("unverified_number", "phone", 15,
+      "OWASP phishing indicators",
+      "Unverified number — not an official helpline",
+      "رقم غير موثّق — ليس خطاً رسمياً",
+      "Number is not an official helpline and has no reputation data — treat unknown callers with caution; absence of evidence is not proof of safety.",
+      "الرقم ليس خط مساعدة رسمياً ولا توجد بيانات سمعة عنه — تعامل مع المتصلين المجهولين بحذر؛ غياب الدليل ليس دليل سلامة.");
   }
 }
 
@@ -320,8 +330,11 @@ function analysePhone(raw) {
       severity: severity(points), ref, en, ar, whyEn, whyAr });
   phoneEvidence(raw, add, (en, ar) => checks.push({ en, ar }));
   const score = Math.min(100, evidence.reduce((s, e) => s + e.points, 0));
-  return { score, evidence, checks,
-    verdict: score >= 65 ? "phishing" : score >= 35 ? "suspicious" : "benign" };
+  const verdict = score >= 65 ? "phishing" : score >= 35 ? "suspicious"
+    : evidence.length ? "guarded" : "benign";
+  return { score, evidence, checks, verdict,
+    action: verdict === "phishing" ? "quarantine"
+      : verdict === "benign" ? "allow" : "warn" };
 }
 
 
@@ -777,8 +790,10 @@ function analyse(input) {
   evidence.sort((a, b) => b.points - a.points);
   const rawScore = evidence.reduce((sum, e) => sum + e.points, 0);
   const score = Math.min(100, rawScore);
+  const hasPhoneEvidence = evidence.some((e) => e.category === "phone");
   const verdict = score >= 65 ? "phishing"
-    : score >= 35 ? "suspicious" : "benign";
+    : score >= 35 ? "suspicious"
+    : (score >= 1 && hasPhoneEvidence) ? "guarded" : "benign";
   const categories = new Set(evidence.map((e) => e.category)).size;
   let confidence;
   if (verdict === "phishing") {
@@ -790,7 +805,9 @@ function analyse(input) {
       : Math.max(55, 85 - score);
   }
   const action = verdict === "phishing" ? "quarantine"
-    : verdict === "suspicious" ? "warn" : "allow";
+    : (verdict === "suspicious" || verdict === "guarded"
+        || evidence.some((e) => e.code === "unverified_number"))
+      ? "warn" : "allow";
   return { score, rawScore, verdict, confidence, action, evidence,
     checks, host, categories };
 }
@@ -855,12 +872,13 @@ if (typeof document !== "undefined") {
       feedLoaded: "threat-feed entries loaded locally — matched on every analysis.",
       installHint: "Install as an app: browser menu → Add to Home Screen. Works offline after first load.",
       verdictPhishing: "⚠ PHISHING", verdictSuspicious: "⚠ SUSPICIOUS",
-      verdictBenign: "✓ BENIGN",
+      verdictBenign: "✓ BENIGN", verdictGuarded: "⚠ GUARDED — UNVERIFIED",
       actionPhishing: "Do not click. Do not reply. Report and delete.",
       actionSuspicious: "Pause. Verify through official channels first.",
       actionBenign: "No scam signals found. Stay alert anyway.",
+      actionGuarded: "Unknown number — not verified safe. Do not share codes or payment details; verify via official channels.",
       evidence: "EVIDENCE LOG", noEvidence: "No risk signals detected.",
-      bands: "Score bands: 0–34 benign · 35–64 suspicious — pause and verify · 65–100 phishing — do not click.",
+      bands: "Score bands: 0 benign · 1–34 guarded (unverified) · 35–64 suspicious — pause and verify · 65–100 phishing — do not click.",
       points: "pts", target: "TARGET", confidence: "CONFIDENCE",
       checksTitle: "CHECKS PERFORMED",
       noIndicators: "No malicious indicators found — verdict rests on the checks below, not on absence of analysis.",
@@ -941,12 +959,13 @@ if (typeof document !== "undefined") {
       feedLoaded: "إدخالاً في خلاصة التهديدات حُمّل محلياً — يُطابَق في كل تحليل.",
       installHint: "ثبّته كتطبيق: قائمة المتصفح ← إضافة إلى الشاشة الرئيسية. يعمل دون اتصال بعد أول تحميل.",
       verdictPhishing: "⚠ تصيّد احتيالي", verdictSuspicious: "⚠ مشبوه",
-      verdictBenign: "✓ سليم",
+      verdictBenign: "✓ سليم", verdictGuarded: "⚠ حذر — غير موثّق",
       actionPhishing: "لا تضغط. لا ترد. بلّغ واحذف.",
       actionSuspicious: "توقف. تحقق عبر القنوات الرسمية أولاً.",
       actionBenign: "لا مؤشرات احتيال. ابقَ يقظاً على أي حال.",
+      actionGuarded: "رقم مجهول — لم تثبت سلامته. لا تشارك الرموز أو بيانات الدفع؛ تحقق عبر القنوات الرسمية.",
       evidence: "سجل الأدلة", noEvidence: "لم تُرصد مؤشرات خطر.",
-      bands: "نطاقات التقييم: 0–34 سليم · 35–64 مشبوه — توقف وتحقّق · 65–100 تصيّد — لا تضغط.",
+      bands: "نطاقات التقييم: 0 سليم · 1–34 حذر (غير موثّق) · 35–64 مشبوه — توقف وتحقّق · 65–100 تصيّد — لا تضغط.",
       points: "نقطة", target: "الهدف", confidence: "الثقة",
       checksTitle: "الفحوص المنفذة",
       noIndicators: "لم تُرصد مؤشرات خبيثة — الحكم يستند إلى الفحوص أدناه لا إلى غياب التحليل.",
@@ -1224,7 +1243,8 @@ if (typeof document !== "undefined") {
     }
     if (token !== runToken) return;
     const cls = result.verdict === "phishing" ? "t-red"
-      : result.verdict === "suspicious" ? "t-amber" : "t-green";
+      : (result.verdict === "suspicious" || result.verdict === "guarded")
+        ? "t-amber" : "t-green";
     logLine([["t-dim", "  ▸ "], [cls, I18N[lang].verdictLog + ": " +
       result.verdict.toUpperCase() + " · " + result.score + "/100 · " +
       result.evidence.length + " evidence"]]);

@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { analyse, analysePhone, parseFeed } = require("../docs/site.js");
 
-// expect: "phishing" | "suspicious" | "benign"; min: minimum score.
+// expect: "phishing" | "suspicious" | "guarded" | "benign"; min: minimum score.
 const CASES = [
   // ---- Fake / phishing links (must score HIGH, red) ----
   ["brand lure url only", { url: "https://emiratesnbd-secure-login.example.top/verify", text: "" }, "phishing", 85],
@@ -63,11 +63,11 @@ const CASES = [
   ["phone official 999", { phone: "999" }, "benign", 0],
   ["phone official rakta", { phone: "8001700" }, "benign", 0],
   ["phone official aman intl", { phone: "+9718002626" }, "benign", 0],
-  ["phone legit uae mobile", { phone: "+971 50 246 8135" }, "benign", 0],
+  ["phone unverified uae mobile", { phone: "+971 50 246 8135" }, "guarded", 15],
   ["phone premium callback", { phone: "+19005550199" }, "suspicious", 35],
   ["phone helpline lookalike", { phone: "9991234567" }, "phishing", 65],
-  ["phone unknown uae prefix", { phone: "0512349876" }, "benign", 0],
-  ["phone repeated padding", { phone: "+971501111111" }, "benign", 0],
+  ["phone unknown uae prefix", { phone: "0512349876" }, "guarded", 0],
+  ["phone repeated padding", { phone: "+971501111111" }, "guarded", 0],
   // ---- v3: threat-feed import ----
   ["feed match domain", { url: "https://known-bad.example.top/login", feed: parseFeed("# feed\nknown-bad.example.top\nhttps://other-bad.example.xyz/x,2026-01-01") }, "phishing", 65],
   ["feed no match legit", { url: "https://www.emiratesnbd.com/en", feed: parseFeed("known-bad.example.top") }, "benign", 0],
@@ -79,7 +79,10 @@ for (const [name, input, expect, min] of CASES) {
   const r = analyse(input);
   const ok = expect === "benign"
     ? r.verdict === "benign" && r.score < 35
-    : r.verdict === expect && r.score >= min;
+    : expect === "guarded"
+      ? r.verdict === "guarded" && r.score >= min && r.score < 35
+        && r.action === "warn"
+      : r.verdict === expect && r.score >= min;
   // No verdict without evidence: positives need evidence items,
   // negatives need a performed-checks list.
   const evidenced = expect === "benign"
@@ -92,8 +95,10 @@ for (const [name, input, expect, min] of CASES) {
 }
 console.log(rows.join("\n"));
 const phoneChecks = [
-  ["analysePhone 999 benign", analysePhone("999").verdict === "benign" && analysePhone("999").score === 0],
-  ["analysePhone premium suspicious+", analysePhone("+19005550199").score >= 35],
+  ["analysePhone 999 benign", analysePhone("999").verdict === "benign" && analysePhone("999").score === 0 && analysePhone("999").action === "allow"],
+  ["analysePhone 8002626 benign", analysePhone("8002626").verdict === "benign" && analysePhone("8002626").score === 0],
+  ["analysePhone random mobile guarded unverified", (() => { const r = analysePhone("0502468135"); return r.verdict === "guarded" && r.score === 15 && r.action === "warn" && r.evidence.some((e) => e.code === "unverified_number" && e.category === "phone"); })()],
+  ["analysePhone premium suspicious 60", analysePhone("+19005550199").verdict === "suspicious" && analysePhone("+19005550199").score === 60],
   ["parseFeed csv+txt", parseFeed("a.example.top\nhttps://b.example.xyz/x,2026").has("b.example.xyz")],
 ];
 for (const [name, ok] of phoneChecks) {

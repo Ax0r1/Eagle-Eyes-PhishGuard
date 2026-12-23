@@ -19,6 +19,8 @@ def test_official_999_benign():
     report = analyse(phone_number="999")
     assert report.verdict.value == "benign"
     assert report.score == 0
+    assert report.recommended_action.value == "allow"
+    assert "unverified_number" not in codes(report)
 
 
 def test_official_rakta_and_aman_benign():
@@ -27,15 +29,26 @@ def test_official_rakta_and_aman_benign():
     assert analyse(phone_number="901").score == 0
 
 
-def test_legit_uae_mobile_benign():
+def test_unverified_uae_mobile_guarded_not_safe():
+    # Valid format but not an official helpline and no reputation data:
+    # unknown must not read as "not a scam".
     report = analyse(phone_number="+971 50 246 8135")
-    assert report.verdict.value == "benign"
-    assert report.score < 35
+    assert report.score == 15
+    assert report.severity == "GUARDED"
+    assert "unverified_number" in codes(report)
+    assert report.recommended_action.value == "warn"
+
+
+def test_random_numbers_unverified_or_flagged():
+    for number in ("0502468135", "+971502468135"):
+        report = analyse(phone_number=number)
+        assert "unverified_number" in codes(report)
+        assert report.recommended_action.value == "warn"
 
 
 def test_premium_callback_suspicious():
     report = analyse(phone_number="+19005550199")
-    assert report.score >= 35
+    assert report.score == 60
     assert "premium_rate_number" in codes(report)
 
 

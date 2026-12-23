@@ -218,7 +218,11 @@ class Orchestrator:
             verdict=verdict,
             score=final_score,
             confidence=min(confidence, 0.97),
-            recommended_action=_action_for(verdict),
+            recommended_action=(
+                Action.WARN
+                if verdict == Verdict.BENIGN and any(
+                    e.agent == "phone" for e in evidence)
+                else _action_for(verdict)),
             summary=summary,
             evidence=evidence,
             agents=agents,

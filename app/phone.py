@@ -154,8 +154,15 @@ def phone_agent(req: AnalysisRequest) -> AgentResult:
                 "Treat unsolicited foreign calls about UAE fines/accounts "
                 "as impersonation until verified via official channels", 15)
 
-    if not evidence and not notes:
-        notes.append("No phone-number risk patterns matched.")
+    if not evidence:
+        # Not on the official allowlist and no reputation data: unknown is
+        # not the same as safe.
+        add("unverified_number",
+            "Unverified number — not an official helpline",
+            "Number is not an official helpline and has no reputation "
+            "data — treat unknown callers with caution; absence of "
+            "evidence is not proof of safety",
+            15)
     return _finish(AGENT_PHONE, evidence, notes)
 
 
