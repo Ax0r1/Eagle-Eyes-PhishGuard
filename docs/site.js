@@ -431,7 +431,13 @@ if (typeof document !== "undefined") {
         timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit",
         second: "2-digit", hour12: false
       }).format(new Date()) + " GST";
-    } catch (e) { $("uaeClock").textContent = "--:--:-- GST"; }
+    } catch (e) {
+      const d = new Date(Date.now() + 4 * 3600 * 1000);
+      const p = (n) => String(n).padStart(2, "0");
+      $("uaeClock").textContent =
+        p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" +
+        p(d.getUTCSeconds()) + " GST";
+    }
   }
 
   /* counters */
@@ -446,6 +452,7 @@ if (typeof document !== "undefined") {
         if (p < 1) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
+      setTimeout(() => { node.textContent = String(target); }, 1700);
     });
   }
 
@@ -607,7 +614,7 @@ if (typeof document !== "undefined") {
     else render(lastResult);
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function init() {
     buildFeed(); buildAgents(); buildChart();
     tickClock(); setInterval(tickClock, 1000);
     runCounters();
@@ -622,5 +629,8 @@ if (typeof document !== "undefined") {
       });
     }
     applyLang("en");
-  });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else { init(); }
 }
