@@ -326,3 +326,27 @@ a{color:var(--cyan)}
 @media(prefers-reduced-motion:reduce){.hero-img{animation:none}}
 
 .bands{margin:10px 0 0;font-size:.72rem;letter-spacing:.04em;color:var(--muted,#8fb3d9);opacity:.85}
+
+/* Evidence framework */
+.result.phishing{border:2px solid #fb2c4d;animation:redPulse 1.6s ease-in-out infinite}
+@keyframes redPulse{0%,100%{box-shadow:0 0 22px rgba(251,44,77,.35)}50%{box-shadow:0 0 52px rgba(251,44,77,.75)}}
+.result.phishing .gauge{--gc:#fb2c4d;filter:drop-shadow(0 0 14px rgba(251,44,77,.8))}
+.result.phishing .verdict{color:#fb2c4d;font-size:2rem}
+.confidence{color:var(--cyan,#2dd4bf);font-size:.78rem;letter-spacing:.08em;margin-top:6px}
+.evidence li.ev-item{display:block;background:rgba(255,255,255,.04);border:1px solid rgba(140,185,255,.18);border-inline-start:4px solid var(--orange,#f59e0b);border-radius:12px;padding:12px 14px}
+.evidence li.sev-critical{border-inline-start-color:#fb2c4d;background:rgba(251,44,77,.08)}
+.evidence li.sev-high{border-inline-start-color:#fb923c}
+.evidence li.sev-medium{border-inline-start-color:#f5c542}
+.evidence li.sev-low{border-inline-start-color:#2dd4bf}
+.evidence li.ev-none{display:block;border:1px solid rgba(52,211,153,.4);background:rgba(52,211,153,.07);border-radius:12px;padding:12px 14px}
+.ev-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.ev-chip{font-size:.66rem;letter-spacing:.1em;padding:3px 9px;border-radius:999px;background:rgba(45,212,191,.14);color:#2dd4bf;border:1px solid rgba(45,212,191,.4)}
+.sev-critical .ev-chip{background:rgba(251,44,77,.16);color:#fb7185;border-color:rgba(251,44,77,.5)}
+.ev-sev{font-size:.66rem;letter-spacing:.12em;color:#f5c542}
+.sev-critical .ev-sev{color:#fb2c4d;font-weight:800}
+.ev-head .pts{margin-inline-start:auto;color:#f5c542;font-weight:700}
+.ev-title-text{font-weight:700;margin:2px 0}
+.ev-why{color:var(--dim,#93a7c4);font-size:.88rem;line-height:1.55;margin:2px 0}
+.ev-ref{font-size:.68rem;color:#5d7195;letter-spacing:.06em;margin-top:6px}
+.checks{list-style:none;display:flex;flex-direction:column;gap:5px;color:var(--dim,#93a7c4);font-size:.85rem;padding:0}
+@media (prefers-reduced-motion:reduce){.result.phishing{animation:none}}

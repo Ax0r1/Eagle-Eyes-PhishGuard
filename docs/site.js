@@ -1,7 +1,9 @@
 "use strict";
-/* Eagle-Eyes PhishGuard — browser edition analyzer.
-   Pure client-side heuristics ported from the Python agents.
-   Nothing is uploaded; analysis runs entirely in this page. */
+/* Eagle-Eyes PhishGuard — browser edition.
+   Evidence-based scoring framework aligned with MITRE ATT&CK (T1566
+   Phishing), OWASP phishing indicators, NIST SP 800-177 and CWE-601.
+   Every point of the score traces to a named, categorised evidence item
+   with a bilingual explanation. Nothing is uploaded. */
 
 const BRANDS = {
   paypal: ["paypal.com"], microsoft: ["microsoft.com"], apple: ["apple.com"],
@@ -30,11 +32,11 @@ const SHORT_BRANDS = new Set(["du", "rta", "fab", "dib", "icp", "dhl"]);
 const BRAND_ALIASES = {
   "emirates nbd": "emiratesnbd", "abu dhabi police": "adpolice",
   "dubai police": "dubaipolice", "emirates post": "emiratespost",
-  "uae pass": "uaepass", "salik": "salik",
+  "uae pass": "uaepass", "salik": "salik", "emirates post": "emiratespost",
   "بنك الإمارات دبي الوطني": "emiratesnbd", "شرطة أبوظبي": "adpolice",
   "شرطة دبي": "dubaipolice", "بريد الإمارات": "emiratespost",
   "الهوية الرقمية": "uaepass", "سالك": "salik", "درب": "darb",
-  "اتصالات": "etisalat", "أرامكس": "aramex"
+  "اتصالات": "etisalat", "أرامكس": "aramex", "هيئة الطرق": "rta"
 };
 const RISKY_TLDS = new Set(["top", "xyz", "click", "link", "live", "online",
   "site", "website", "icu", "buzz", "gq", "ml", "tk", "cf", "work", "rest",
@@ -45,23 +47,43 @@ const MULTI_SUFFIXES = ["gov.ae", "ac.ae", "co.ae", "org.ae", "net.ae",
   "sch.ae", "co.uk", "com.sa", "gov.sa", "com.kw", "gov.kw", "com.qa",
   "gov.qa", "com.om", "gov.om", "com.bh", "gov.bh"];
 const CRED_PATH = /(login|log-in|signin|sign-in|verify|verification|secure|account|update|confirm|wallet|otp|password|auth)/i;
+const SECURITY_TOKENS = ["secure", "verify", "verification", "account",
+  "login", "signin", "auth", "update", "confirm", "banking", "wallet",
+  "support", "helpdesk", "official", "gov", "portal"];
+
+/* Evidence categories — every item is filed under exactly one. */
+const CAT = {
+  url: ["URL Structure", "بنية الرابط"],
+  brand: ["Brand Impersonation", "انتحال العلامة"],
+  social: ["Social Engineering", "الهندسة الاجتماعية"],
+  cred: ["Credential Harvesting", "سرقة بيانات الدخول"],
+  pay: ["Payment Fraud", "احتيال الدفع"],
+  evasion: ["Evasion", "التمويه والإخفاء"]
+};
 
 const URGENCY = ["urgent", "immediately", "act now", "within 24 hours",
   "account will be closed", "account suspended", "final warning",
   "expires today", "عاجل", "فوراً", "فورا", "خلال 24 ساعة", "سيتم إغلاق",
   "سيتم ايقاف", "إيقاف حسابك", "الحين", "بيتسكر", "قبل ما تتضاعف",
   "آخر إنذار"];
+const AUTHORITY = ["police", "ministry", "government", "court", "bank security",
+  "شرطة", "وزارة", "حكومة", "محكمة", "إدارة البنك", "الجهات المختصة"];
+const FEAR = ["arrest", "impounded", "legal action", "prosecution", "seized",
+  "اعتقال", "حجز المركبة", "إجراء قانوني", "ملاحقة", "مصادرة"];
+const CURIOSITY = ["see who", "who viewed", "shocking", "شاهد من", "من زار",
+  "فضيحة", "لن تصدق"];
+const CTA = ["click here", "click the link", "tap here", "اضغط هنا",
+  "اضغط على الرابط", "انقر هنا"];
+const OFFICIAL_CHANNEL_PUSH = ["whatsapp", "telegram", "واتساب", "تيليجرام",
+  "gmail.com", "yahoo.com", "hotmail.com", "outlook.com"];
 const CREDENTIAL = ["password", "otp", "one-time code", "verification code",
   "pin code", "card number", "cvv", "كلمة المرور", "رمز التحقق",
   "الرمز السري", "رقم البطاقة", "رمز الدخول"];
-// Explicit request for a secret (verb + secret, or direct Arabic imperatives).
 const CREDENTIAL_ASK = [
   /(send|share|enter|provide|give|tell|confirm|submit|type|reply with)[^.]{0,40}(otp|password|pin|code|cvv|card number|verification)/i,
   /(otp|password|verification code|pin code)[^.]{0,30}(to confirm|to verify|now|please)/i,
   "أدخل الرمز", "أرسل الرمز", "شارك الرمز", "أدخل كلمة المرور",
   "أرسل كلمة المرور", "أدخل رقم البطاقة", "زوّدنا بالرمز", "زودنا بالرمز"];
-// Legitimate delivery / awareness phrasing: secret is given to the user,
-// or the user is warned never to share it. Suppresses the ask signal.
 const SECRET_SAFE = ["do not share", "don't share", "never share",
   "will never ask", "never ask for", "your otp is", "your code is",
   "otp is:", "لا تشارك", "لن نطلب", "رمزك هو", "رمز التحقق الخاص بك هو"];
@@ -131,7 +153,20 @@ function editDistance(a, b) {
 function isLegitHost(brand, host) {
   const reg = registrable(host);
   return (BRANDS[brand] || []).some(
-    (d) => reg === d || reg === registrable(d) || host === d || host.endsWith("." + d));
+    (d) => reg === d || reg === registrable(d) || host === d ||
+      host.endsWith("." + d));
+}
+function entropy(s) {
+  const freq = {};
+  for (const ch of s) freq[ch] = (freq[ch] || 0) + 1;
+  return Object.values(freq).reduce((sum, n) => {
+    const p = n / s.length;
+    return sum - p * Math.log2(p);
+  }, 0);
+}
+function severity(points) {
+  return points >= 35 ? "critical" : points >= 20 ? "high"
+    : points >= 10 ? "medium" : "low";
 }
 
 function analyse(input) {
@@ -139,11 +174,15 @@ function analyse(input) {
   const text = (input.text || "").trim();
   const lower = text.toLowerCase();
   const evidence = [];
-  const add = (points, en, ar) => evidence.push({ points, en, ar });
+  const checks = [];
+  const add = (code, cat, points, ref, en, ar, whyEn, whyAr) =>
+    evidence.push({ code, category: cat, points, severity: severity(points),
+      ref, en, ar, whyEn, whyAr });
+  const check = (en, ar) => checks.push({ en, ar });
 
+  const urlsInText = text.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+  const candidate = urlText || urlsInText[0] || "";
   let parsed = null;
-  const urlInText = (text.match(/https?:\/\/[^\s"'<>]+/i) || [])[0] || "";
-  const candidate = urlText || urlInText;
   if (candidate) {
     try {
       parsed = new URL(/^[a-z][a-z0-9+.-]*:/i.test(candidate)
@@ -157,65 +196,174 @@ function analyse(input) {
   let riskyTld = false;
   let legitAny = false;
   let securityHost = false;
+  let brandHit = null;
+
   if (parsed) {
     host = parsed.hostname.toLowerCase();
     const reg = registrable(host);
     const labels = host.split(".");
+    const regLabels = reg.split(".");
+    const subLabels = labels.slice(0, labels.length - regLabels.length);
     const flat = labels.join("").replace(/-/g, "");
     const tokens = labels.flatMap((l) => l.split("-"));
+    const mainLabel = regLabels[0] || "";
+    const legitBrands = Object.keys(BRANDS).filter((b) => isLegitHost(b, host));
+    legitAny = legitBrands.length > 0;
+    shortener = SHORTENERS.has(reg);
+    riskyTld = RISKY_TLDS.has(labels[labels.length - 1]);
+    credPath = CRED_PATH.test(parsed.pathname);
+    securityHost = tokens.some((t) => SECURITY_TOKENS.includes(t));
+    check("Registrable domain resolved: " + reg,
+      "تم تحديد النطاق المسجّل: " + reg);
+    check("Brand ownership verified against official domain list",
+      "تم التحقق من ملكية العلامة مقابل قائمة النطاقات الرسمية");
+    check("URL structure inspected (userinfo, port, encoding, redirects)",
+      "تم فحص بنية الرابط (المستخدم، المنفذ، الترميز، التحويلات)");
 
-    if (parsed.username || candidate.includes("@") &&
-        candidate.indexOf("@") < candidate.indexOf(host)) {
-      add(40, "Real host hidden behind '@' in the URL",
-        "المضيف الحقيقي مخفي خلف علامة @");
+    if (parsed.username || (candidate.includes("@") &&
+        candidate.indexOf("@") < candidate.indexOf(host))) {
+      add("userinfo_at_trick", "evasion", 45, "MITRE T1566 · OWASP",
+        "Real host hidden behind '@' in the URL",
+        "المضيف الحقيقي مخفي خلف علامة @",
+        "Everything before @ is discarded by the browser; the victim reads a trusted name while landing on the attacker's host.",
+        "المتصفح يتجاهل ما قبل @؛ الضحية يقرأ اسماً موثوقاً ويصل لمضيف المهاجم.");
     }
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-      add(35, "Link points to a raw IP address", "الرابط يشير إلى عنوان IP مباشر");
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) {
+      add("ip_host", "evasion", 40, "OWASP phishing indicators",
+        "Link points to a raw IP address",
+        "الرابط يشير إلى عنوان IP مباشر",
+        "Legitimate services use named domains with certificates; raw IPs evade reputation and brand checks.",
+        "الخدمات الشرعية تستخدم نطاقات مسماة بشهادات؛ عناوين IP تتفادى فحوص السمعة والعلامة.");
     }
     if (host.includes("xn--")) {
-      add(25, "Punycode (possible homograph) domain", "نطاق بونيكود — احتمال انتحال بصري");
+      add("punycode_homograph", "evasion", 35, "MITRE T1566 · NIST SP 800-177",
+        "Punycode domain (possible homograph attack)",
+        "نطاق بونيكود — احتمال هجوم انتحال بصري",
+        "Internationalised labels can render as lookalike Latin brand names while resolving to an attacker domain.",
+        "النطاقات الدولية قد تظهر كأسماء علامات لاتينية مشابهة بينما تقود لنطاق المهاجم.");
     }
-    shortener = SHORTENERS.has(reg);
+    if (/[^\x00-\x7F]/.test(host)) {
+      const scripts = [/[a-z]/i.test(host), /[\u0400-\u04FF]/.test(host),
+        /[\u0600-\u06FF]/.test(host), /[\u0370-\u03FF]/.test(host)]
+        .filter(Boolean).length;
+      if (scripts >= 2) {
+        add("mixed_script_host", "evasion", 35, "NIST SP 800-177",
+          "Mixed-script hostname (homoglyph risk)",
+          "اسم مضيف مختلط الأبجديات — خطر تشابه بصري",
+          "Mixing alphabets in one label is the classic homoglyph technique for impersonating brands.",
+          "خلط الأبجديات في اسم واحد هو أسلوب التشابه البصري الكلاسيكي لانتحال العلامات.");
+      }
+    }
     if (shortener) {
-      add(35, "URL shortener hides the real destination",
-        "مختصر روابط يخفي الوجهة الحقيقية");
+      add("url_shortener", "evasion", 35, "OWASP phishing indicators",
+        "URL shortener hides the real destination",
+        "مختصر روابط يخفي الوجهة الحقيقية",
+        "The destination cannot be inspected before clicking; shorteners are a top phishing delivery channel.",
+        "لا يمكن فحص الوجهة قبل الضغط؛ المختصرات قناة رئيسية لتوصيل التصيّد.");
     }
-    if (parsed.protocol === "http:") {
-      add(12, "Plain HTTP — no encryption", "اتصال HTTP غير مشفّر");
+    if (!legitAny && parsed.protocol === "http:") {
+      add("plain_http", "url", 15, "NIST SP 800-177",
+        "Plain HTTP — no encryption",
+        "اتصال HTTP غير مشفّر",
+        "Banks and government services enforce HTTPS; plain HTTP exposes anything typed on the page.",
+        "البنوك والجهات الحكومية تفرض HTTPS؛ الاتصال غير المشفّر يعرّض كل ما يُكتب.");
     }
-    const tld = labels[labels.length - 1];
-    riskyTld = RISKY_TLDS.has(tld);
-    if (riskyTld) {
-      add(10, "High-abuse top-level domain (." + tld + ")",
-        "نطاق علوي عالي الإساءة (." + tld + ")");
+    if (parsed.port && !["80", "443"].includes(parsed.port)) {
+      add("nonstandard_port", "url", 15, "OWASP phishing indicators",
+        "Non-standard port (" + parsed.port + ")",
+        "منفذ غير قياسي (" + parsed.port + ")",
+        "Consumer services run on 80/443; odd ports indicate throwaway attacker infrastructure.",
+        "خدمات الجمهور تعمل على 80/443؛ المنافذ الغريبة تدل على بنية مهاجم مؤقتة.");
     }
-    const regLabels = reg.split(".").length;
-    if (labels.length - regLabels >= 3) {
-      add(10, "Unusually deep subdomain chain", "سلسلة نطاقات فرعية عميقة بشكل مريب");
+    if (!legitAny && riskyTld) {
+      add("risky_tld", "url", 12, "OWASP phishing indicators",
+        "High-abuse top-level domain (." + labels[labels.length - 1] + ")",
+        "نطاق علوي عالي الإساءة (." + labels[labels.length - 1] + ")",
+        "This TLD is disproportionately used for disposable phishing domains in abuse feeds.",
+        "هذا النطاق العلوي يُستخدم بكثافة لنطاقات تصيّد مؤقتة في خلاصات الإساءة.");
     }
-    credPath = CRED_PATH.test(parsed.pathname);
+    if (!legitAny && subLabels.length >= 3) {
+      add("deep_subdomain", "url", 12, "OWASP phishing indicators",
+        "Unusually deep subdomain chain (" + subLabels.length + " levels)",
+        "سلسلة نطاقات فرعية عميقة (" + subLabels.length + " مستويات)",
+        "Attackers bury trusted words in subdomains so the eye stops before the real registrable domain.",
+        "المهاجمون يدفنون كلمات موثوقة في النطاقات الفرعية لتتوقف العين قبل النطاق الحقيقي.");
+    }
+    if (!legitAny && candidate.length > 90) {
+      add("long_url", "url", 8, "OWASP phishing indicators",
+        "Abnormally long URL (" + candidate.length + " chars)",
+        "رابط طويل بشكل غير طبيعي (" + candidate.length + " حرفاً)",
+        "Excess length hides the true host and path from casual inspection, especially on mobile.",
+        "الطول المفرط يخفي المضيف والمسار الحقيقيين عن الفحص السريع خاصة على الهاتف.");
+    }
+    const encoded = (candidate.match(/%[0-9a-f]{2}/gi) || []).length;
+    if (!legitAny && encoded >= 4) {
+      add("encoded_chars", "evasion", 10, "OWASP phishing indicators",
+        "Heavy percent-encoding in URL (" + encoded + " sequences)",
+        "ترميز مفرط في الرابط (" + encoded + " تسلسلات)",
+        "Encoding obfuscates keywords and destinations from filters and from the reader.",
+        "الترميز يحجب الكلمات والوجهات عن المرشحات وعن القارئ.");
+    }
+    const redirectParam = [...parsed.searchParams.keys()].find((k) =>
+      ["url", "redirect", "next", "return", "goto", "target", "dest",
+        "destination", "continue"].includes(k.toLowerCase()));
+    if (!legitAny && redirectParam) {
+      add("open_redirect_param", "evasion", 22, "CWE-601",
+        "Open-redirect parameter (" + redirectParam + "=)",
+        "معامل تحويل مفتوح (" + redirectParam + "=)",
+        "A redirect parameter lets a link bounce victims from a plausible page to the harvesting site.",
+        "معامل التحويل ينقل الضحية من صفحة مقنعة إلى موقع سرقة البيانات.");
+    }
+    if (!legitAny && !shortener && mainLabel.length >= 10 &&
+        entropy(mainLabel.replace(/-/g, "")) >= 3.7) {
+      add("high_entropy_domain", "url", 10, "OWASP phishing indicators",
+        "High-entropy domain label (algorithmically generated look)",
+        "اسم نطاق عالي العشوائية — يبدو مولّداً آلياً",
+        "Random-looking labels match DGA/disposable-domain patterns rather than real brand naming.",
+        "الأسماء العشوائية تطابق أنماط النطاقات المؤقتة المولّدة آلياً لا أسماء العلامات الحقيقية.");
+    }
+    const digits = (mainLabel.match(/\d/g) || []).length;
+    if (!legitAny && mainLabel.length >= 6 &&
+        digits / mainLabel.length > 0.3) {
+      add("digit_heavy_domain", "url", 8, "OWASP phishing indicators",
+        "Digit-heavy domain label",
+        "اسم نطاق مليء بالأرقام",
+        "Legitimate UAE service domains are alphabetic; digit stuffing is a disposable-domain marker.",
+        "نطاقات الخدمات الإماراتية الشرعية أبجدية؛ حشو الأرقام علامة نطاق مؤقت.");
+    }
+    if (!legitAny && (mainLabel.match(/-/g) || []).length >= 3) {
+      add("hyphen_heavy_domain", "url", 8, "OWASP phishing indicators",
+        "Hyphen-stuffed domain label",
+        "اسم نطاق مليء بالشرطات",
+        "Stacking trust words with hyphens (secure-verify-account) is a textbook impersonation pattern.",
+        "تكديس كلمات الثقة بالشرطات نمط انتحال كلاسيكي.");
+    }
     if (credPath) {
-      add(15, "Credential-themed URL path", "مسار رابط يوحي بطلب بيانات الدخول");
+      add("credential_path", "cred", 15, "MITRE T1566",
+        "Credential-themed URL path",
+        "مسار رابط يوحي بطلب بيانات الدخول",
+        "Login/verify/account paths signal a page built to collect secrets, not to inform.",
+        "مسارات الدخول والتحقق تدل على صفحة لجمع الأسرار لا للإعلام.");
     }
-    securityHost = tokens.some((t) => ["secure", "verify", "verification",
-      "account", "login", "signin", "auth", "update", "confirm",
-      "banking", "wallet"].includes(t));
+    if (urlsInText.length >= 2) {
+      add("multiple_urls", "evasion", 10, "OWASP phishing indicators",
+        "Multiple links in one message (" + urlsInText.length + ")",
+        "روابط متعددة في رسالة واحدة (" + urlsInText.length + ")",
+        "Link stuffing mixes a plausible link with the harvesting link to defeat quick checks.",
+        "حشو الروابط يخلط رابطاً مقنعاً برابط السرقة لتجاوز الفحص السريع.");
+    }
 
-    // Brand impersonation / typosquat — longest match wins.
+    /* Brand impersonation / typosquat — longest match wins. */
     let best = null;
-    const legitBrands = Object.keys(BRANDS)
-      .filter((b) => isLegitHost(b, host));
-    legitAny = legitBrands.length > 0;
     for (const brand of Object.keys(BRANDS)) {
       if (isLegitHost(brand, host)) continue;
-      // A shorter brand contained in a legitimate longer one
-      // (emirates inside emiratesnbd.com) is not impersonation.
       if (legitBrands.some((b) => b.includes(brand))) continue;
       let kind = null;
       if (SHORT_BRANDS.has(brand)) {
         if (tokens.includes(brand)) kind = "brand";
       } else if (flat.includes(brand)) {
-        kind = "brand";
+        kind = subLabels.some((l) => l.replace(/-/g, "").includes(brand))
+          ? "subdomain" : "brand";
       } else if (leet(flat).includes(brand)) {
         kind = "typosquat";
       } else if (brand.length >= 5) {
@@ -229,101 +377,212 @@ function analyse(input) {
         best = { brand, kind };
       }
     }
-    if (best && best.kind === "brand") {
-      add(50, "Brand name '" + best.brand + "' used on an unrelated domain",
-        "اسم العلامة «" + best.brand + "» على نطاق لا علاقة له بها");
+    brandHit = best;
+    if (best && best.kind === "subdomain") {
+      add("brand_in_subdomain", "brand", 60, "MITRE T1566 · OWASP",
+        "Brand '" + best.brand + "' planted in subdomain of unrelated domain",
+        "علامة «" + best.brand + "» مزروعة في نطاق فرعي لنطاق غريب",
+        "Only the registrable domain identifies the owner; a brand in the subdomain is decoration on attacker property.",
+        "النطاق المسجّل وحده يحدد المالك؛ العلامة في النطاق الفرعي زخرفة على ملكية المهاجم.");
+    } else if (best && best.kind === "brand") {
+      add("brand_impersonation", "brand", 60, "MITRE T1566 · OWASP",
+        "Brand name '" + best.brand + "' used on an unrelated domain",
+        "اسم العلامة «" + best.brand + "» على نطاق لا علاقة له بها",
+        "The official domain list does not include this host, so the brand presence is impersonation.",
+        "قائمة النطاقات الرسمية لا تشمل هذا المضيف، فوجود العلامة انتحال.");
     } else if (best) {
-      add(45, "Lookalike of brand '" + best.brand + "' (typosquat)",
-        "نطاق يشبه علامة «" + best.brand + "» (انتحال إملائي)");
+      add("typosquat", "brand", 55, "MITRE T1566 · NIST SP 800-177",
+        "Lookalike of brand '" + best.brand + "' (typosquat)",
+        "نطاق يشبه علامة «" + best.brand + "» (انتحال إملائي)",
+        "Edit-distance/leet analysis shows a deliberate near-miss spelling of the real brand.",
+        "تحليل مسافة التحرير يظهر إملاءً مقصوداً قريباً من العلامة الحقيقية.");
     }
-
-    // Message claims a brand but links elsewhere.
+    if (best && securityHost) {
+      add("brand_security_words", "brand", 15, "OWASP phishing indicators",
+        "Impersonated brand combined with trust words (secure/verify/login)",
+        "علامة منتحلة مع كلمات ثقة (آمن/تحقق/دخول)",
+        "Trust vocabulary around a fake brand is engineered to lower the victim's guard.",
+        "مفردات الثقة حول علامة مزيفة مصممة لخفض حذر الضحية.");
+    }
     for (const alias of Object.keys(BRAND_ALIASES)) {
       const brand = BRAND_ALIASES[alias];
       if (lower.includes(alias) && !isLegitHost(brand, host) &&
           !(best && best.brand === brand)) {
-        add(35, "Message claims to be '" + brand + "' but links elsewhere",
-          "الرسالة تدّعي أنها «" + brand + "» لكن الرابط لمكان آخر");
+        add("brand_claim_mismatch", "brand", 40, "MITRE T1566",
+          "Message claims to be '" + brand + "' but links elsewhere",
+          "الرسالة تدّعي أنها «" + brand + "» لكن الرابط لمكان آخر",
+        "Sender identity and link destination disagree — a core phishing inconsistency.",
+        "هوية المرسل ووجهة الرابط متناقضتان — تناقض جوهري في التصيّد.");
         break;
       }
     }
-    // Login/verify page on an unverified domain with other risk markers:
-    // a credential form where no legitimate brand owns the host.
     if (credPath && !legitAny && !shortener && (riskyTld || securityHost)) {
-      add(30, "Credential page on an unverified domain",
-        "صفحة طلب بيانات على نطاق غير موثّق");
+      add("unverified_credential_page", "cred", 40, "MITRE T1566 · T1204.001",
+        "Credential page on an unverified domain",
+        "صفحة طلب بيانات على نطاق غير موثّق",
+        "A login/verify page where no legitimate brand owns the host exists to harvest what is typed.",
+        "صفحة دخول/تحقق لا تملكها علامة شرعية وُجدت لحصد ما يُكتب فيها.");
     }
   }
 
+  /* ---- Message analysis: social-engineering taxonomy ---- */
+  check("Message scanned for social-engineering tactics (authority, urgency, fear, greed)",
+    "تم فحص الرسالة بحثاً عن أساليب الهندسة الاجتماعية");
+  check("Secret-request vs secret-mention distinguished; legitimate OTP delivery recognised",
+    "تم التمييز بين طلب السر وذكره؛ وتسليم الرمز الشرعي معروف");
   const has = (words) => words.some((w) => lower.includes(w));
   const urgency = has(URGENCY);
+  const authority = has(AUTHORITY);
+  const fear = has(FEAR);
   const secretSafe = has(SECRET_SAFE);
   const credentialAsk = !secretSafe && CREDENTIAL_ASK.some(
     (w) => (w instanceof RegExp ? w.test(text) : lower.includes(w)));
   const credential = credentialAsk || has(CREDENTIAL);
   const payment = has(PAYMENT);
   if (credentialAsk) {
-    // An explicit request for a secret is a strong signal on its own:
-    // no legitimate service asks users to send their OTP/password.
-    add(45, "Asks you to send/enter credentials or a code",
-      "يطلب منك إرسال أو إدخال بيانات دخول أو رمز تحقق");
+    add("credential_request", "cred", 45, "MITRE T1566 · NIST SP 800-177",
+      "Asks you to send/enter credentials or a code",
+      "يطلب منك إرسال أو إدخال بيانات دخول أو رمز تحقق",
+      "No legitimate bank or authority ever asks for your OTP/password; the request itself is the attack.",
+      "لا بنك ولا جهة شرعية تطلب رمزك أو كلمة مرورك أبداً؛ الطلب نفسه هو الهجوم.");
   } else if (credential && !secretSafe) {
-    add(10, "Mentions credentials or a code", "يذكر بيانات دخول أو رمزاً");
+    add("credential_mention", "cred", 10, "OWASP phishing indicators",
+      "Mentions credentials or a code",
+      "يذكر بيانات دخول أو رمزاً",
+      "Secret vocabulary primes the victim for a harvesting step.",
+      "مفردات الأسرار تهيئ الضحية لخطوة الحصد.");
   }
-  if (urgency) add(20, "Urgency / threat language", "لغة استعجال / تهديد");
-  if (payment) add(25, "Unusual payment request", "طلب دفع غير معتاد");
+  if (urgency) {
+    add("urgency", "social", 20, "MITRE T1566 · OWASP",
+      "Urgency / time-pressure language",
+      "لغة استعجال وضغط وقت",
+      "Artificial deadlines suppress verification — the most reliable social-engineering marker.",
+      "المهل المصطنعة تعطل التحقق — أوثق مؤشرات الهندسة الاجتماعية.");
+  }
+  if (fear) {
+    add("fear_threat", "social", 18, "MITRE T1566",
+      "Fear / legal-threat language",
+      "لغة خوف وتهديد قانوني",
+      "Threats of arrest, seizure or prosecution stampede victims into compliance.",
+      "تهديدات الاعتقال والحجز والملاحقة تدفع الضحايا للامتثال دون تفكير.");
+  }
+  if (has(CURIOSITY)) {
+    add("curiosity_lure", "social", 12, "MITRE T1204.001",
+      "Curiosity bait",
+      "طُعم فضول",
+      "Curiosity hooks exist to earn the click before judgement engages.",
+      "خطافات الفضول وُجدت لكسب الضغطة قبل أن يعمل الحكم.");
+  }
+  if (has(CTA) && parsed) {
+    add("cta_link", "social", 10, "MITRE T1204.001",
+      "Explicit call-to-action to click the link",
+      "دعوة صريحة للضغط على الرابط",
+      "Direct click instruction paired with a link is the delivery mechanism of the lure.",
+      "تعليمة الضغط المباشرة مع الرابط هي آلية توصيل الطُعم.");
+  }
+  if (payment) {
+    add("payment_request", "pay", 25, "MITRE T1566",
+      "Unusual payment request",
+      "طلب دفع غير معتاد",
+      "Off-channel fees and transfers bypass official payment rails and consumer protection.",
+      "الرسوم والتحويلات خارج القنوات الرسمية تتجاوز حماية المستهلك.");
+  }
   if (credentialAsk && urgency) {
-    add(15, "Asks for a secret under time pressure",
-      "يطلب سراً تحت ضغط الوقت");
+    add("secret_under_pressure", "cred", 15, "MITRE T1566",
+      "Asks for a secret under time pressure",
+      "يطلب سراً تحت ضغط الوقت",
+      "Secret request plus deadline is the highest-conversion harvesting combination.",
+      "طلب السر مع مهلة هو تركيبة الحصد الأعلى نجاحاً.");
   }
 
   let patternHit = null;
   for (const pattern of SCAM_PATTERNS) {
     if (has(pattern.words)) {
       patternHit = pattern;
-      add(25, pattern.en, pattern.ar);
+      add(pattern.code, "social", 30, "MITRE T1566",
+        pattern.en, pattern.ar,
+        "Matches a documented UAE/Gulf scam family script.",
+        "يطابق نص عائلة احتيال إماراتية/خليجية موثقة.");
       if (parsed && !shortener && !legitAny) {
-        add(15, "Scam pattern links to an unofficial domain",
-          "نمط احتيالي يرتبط بنطاق غير رسمي");
+        add("pattern_unofficial_link", "brand", 18, "MITRE T1566",
+          "Scam pattern links to an unofficial domain",
+          "نمط احتيالي يرتبط بنطاق غير رسمي",
+          "The story claims an official process but the link leaves official infrastructure.",
+          "القصة تدعي إجراءً رسمياً لكن الرابط يغادر البنية الرسمية.");
       }
       if (credentialAsk || payment) {
-        add(10, "Scam pattern combined with credential/payment request",
-          "نمط احتيالي مع طلب بيانات أو دفع");
+        add("pattern_escalation", "pay", 12, "MITRE T1566",
+          "Scam pattern combined with credential/payment request",
+          "نمط احتيالي مع طلب بيانات أو دفع",
+          "Story plus extraction ask completes the fraud chain.",
+          "القصة مع طلب الاستخراج تكمل سلسلة الاحتيال.");
       }
-      // Prize lure escalates when claim/won/amount language piles up;
-      // a bare pattern mention alone stays below the warn threshold.
       if (pattern.code === "prize") {
         const strong = ["you won", "claim", "congratulations", "winner",
           "aed", "درهم", "مبروك", "فزت", "استلم"]
           .filter((w) => lower.includes(w)).length;
         if (strong >= 2) {
-          add(30, "Prize claim with amount/claim pressure",
-            "ادعاء جائزة مع ضغط الاستلام والمبلغ");
+          add("prize_claim_pressure", "social", 35, "MITRE T1566",
+            "Prize claim with amount/claim pressure",
+            "ادعاء جائزة مع ضغط الاستلام والمبلغ",
+            "Greed plus claim mechanics is the advance-fee fraud signature.",
+            "الطمع مع آليات الاستلام هو بصمة احتيال الرسوم المسبقة.");
         }
       }
       break;
     }
   }
+  if (authority && (patternHit || credentialAsk || payment ||
+      (parsed && !legitAny))) {
+    add("authority_impersonation", "social", 12, "MITRE T1566",
+      "Authority framing (police / ministry / bank) around a lure",
+      "تأطير سلطوي (شرطة/وزارة/بنك) حول طُعم",
+      "Borrowed authority is used to make an unofficial request feel compulsory.",
+      "السلطة المستعارة تجعل الطلب غير الرسمي يبدو إلزامياً.");
+  }
+  if (has(OFFICIAL_CHANNEL_PUSH) && (patternHit || credentialAsk || payment)) {
+    add("unofficial_channel", "evasion", 18, "OWASP phishing indicators",
+      "Pushed to unofficial channel (messaging app / personal email)",
+      "دفع نحو قناة غير رسمية (تطبيق مراسلة / بريد شخصي)",
+      "Moving victims off official channels removes audit trails and warnings.",
+      "نقل الضحايا عن القنوات الرسمية يزيل سجلات التدقيق والتحذيرات.");
+  }
 
-  // Compounds: urgency or a hidden destination plus any second lure
-  // signal is how real scams read — score the combination, not just parts.
   const lureSignal = credentialAsk || payment || patternHit;
-  if (urgency && (lureSignal || (parsed && !legitAny))) {
-    if (!credentialAsk) {
-      add(15, "Urgency combined with a lure signal",
-        "استعجال مقترن بمؤشر احتيال آخر");
-    }
+  if (urgency && (lureSignal || (parsed && !legitAny)) && !credentialAsk) {
+    add("urgency_compound", "social", 15, "MITRE T1566",
+      "Urgency combined with a lure signal",
+      "استعجال مقترن بمؤشر احتيال آخر",
+      "Pressure plus a concrete extraction story is how real scams read.",
+      "الضغط مع قصة استخراج ملموسة هو شكل الاحتيال الحقيقي.");
   }
   if (shortener && (urgency || lureSignal)) {
-    add(20, "Shortened link combined with a lure message",
-      "رابط مختصر مقترن برسالة احتيالية");
+    add("shortener_lure_compound", "evasion", 25, "MITRE T1566 · T1204.001",
+      "Shortened link combined with a lure message",
+      "رابط مختصر مقترن برسالة احتيالية",
+      "Hidden destination plus extraction story leaves the victim no way to verify.",
+      "وجهة مخفية مع قصة استخراج لا تترك للضحية وسيلة تحقق.");
   }
 
-  const score = Math.min(100,
-    evidence.reduce((sum, e) => sum + e.points, 0));
+  evidence.sort((a, b) => b.points - a.points);
+  const rawScore = evidence.reduce((sum, e) => sum + e.points, 0);
+  const score = Math.min(100, rawScore);
   const verdict = score >= 65 ? "phishing"
     : score >= 35 ? "suspicious" : "benign";
-  return { score, verdict, evidence, host };
+  const categories = new Set(evidence.map((e) => e.category)).size;
+  let confidence;
+  if (verdict === "phishing") {
+    confidence = Math.min(99, 70 + evidence.length * 4 + categories * 3);
+  } else if (verdict === "suspicious") {
+    confidence = Math.min(90, 55 + evidence.length * 5 + categories * 3);
+  } else {
+    confidence = evidence.length === 0 ? 92
+      : Math.max(55, 85 - score);
+  }
+  const action = verdict === "phishing" ? "quarantine"
+    : verdict === "suspicious" ? "warn" : "allow";
+  return { score, rawScore, verdict, confidence, action, evidence,
+    checks, host, categories };
 }
 
 const SAMPLES = {
@@ -373,7 +632,10 @@ if (typeof document !== "undefined") {
       actionBenign: "No scam signals found. Stay alert anyway.",
       evidence: "EVIDENCE LOG", noEvidence: "No risk signals detected.",
       bands: "Score bands: 0–34 benign · 35–64 suspicious — pause and verify · 65–100 phishing — do not click.",
-      points: "pts", target: "TARGET",
+      points: "pts", target: "TARGET", confidence: "CONFIDENCE",
+      checksTitle: "CHECKS PERFORMED",
+      noIndicators: "No malicious indicators found — verdict rests on the checks below, not on absence of analysis.",
+      sevCritical: "CRITICAL", sevHigh: "HIGH", sevMedium: "MEDIUM", sevLow: "LOW",
       agentsTitle: "Agent Fleet", radarTitle: "Threat Radar · UAE",
       simulated: "SIMULATED",
       chartLabel: "DETECTIONS BY SCAM FAMILY · DEMO DATA",
@@ -425,7 +687,10 @@ if (typeof document !== "undefined") {
       actionBenign: "لا مؤشرات احتيال. ابقَ يقظاً على أي حال.",
       evidence: "سجل الأدلة", noEvidence: "لم تُرصد مؤشرات خطر.",
       bands: "نطاقات التقييم: 0–34 سليم · 35–64 مشبوه — توقف وتحقّق · 65–100 تصيّد — لا تضغط.",
-      points: "نقطة", target: "الهدف",
+      points: "نقطة", target: "الهدف", confidence: "الثقة",
+      checksTitle: "الفحوص المنفذة",
+      noIndicators: "لم تُرصد مؤشرات خبيثة — الحكم يستند إلى الفحوص أدناه لا إلى غياب التحليل.",
+      sevCritical: "حرج", sevHigh: "عالٍ", sevMedium: "متوسط", sevLow: "منخفض",
       agentsTitle: "أسطول الوكلاء", radarTitle: "رادار التهديدات · الإمارات",
       simulated: "محاكاة",
       chartLabel: "الرصد حسب عائلة الاحتيال · بيانات تجريبية",
@@ -613,16 +878,36 @@ if (typeof document !== "undefined") {
       };
       requestAnimationFrame(step);
     }
+    $("confidenceLine").textContent = I18N[lang].confidence + " " +
+      result.confidence + "% · " + result.evidence.length + " evidence · " +
+      result.categories + " categories";
     const list = $("evidenceList");
     list.replaceChildren();
     if (!result.evidence.length) {
-      list.appendChild(el("li", "", I18N[lang].noEvidence));
+      list.appendChild(el("li", "ev-none", I18N[lang].noIndicators));
     }
     for (const item of result.evidence) {
-      const li = el("li");
-      li.append(el("span", "pts", "+" + item.points + " " + I18N[lang].points),
-        el("span", "", lang === "ar" ? item.ar : item.en));
+      const li = el("li", "ev-item sev-" + item.severity);
+      const head = el("div", "ev-head");
+      const sevKey = "sev" + item.severity[0].toUpperCase() +
+        item.severity.slice(1);
+      head.append(
+        el("span", "ev-chip mono", CAT[item.category][lang === "ar" ? 1 : 0]),
+        el("span", "ev-sev mono", I18N[lang][sevKey]),
+        el("span", "pts mono", "+" + item.points + " " + I18N[lang].points));
+      li.append(head,
+        el("p", "ev-title-text", lang === "ar" ? item.ar : item.en),
+        el("p", "ev-why", lang === "ar" ? item.whyAr : item.whyEn),
+        el("p", "ev-ref mono", item.code + " · " + item.ref));
       list.appendChild(li);
+    }
+    const checksTitle = $("checksTitle");
+    const checksList = $("checksList");
+    checksList.replaceChildren();
+    checksTitle.hidden = false;
+    checksTitle.textContent = I18N[lang].checksTitle;
+    for (const c of result.checks) {
+      checksList.appendChild(el("li", "", "✓ " + (lang === "ar" ? c.ar : c.en)));
     }
   }
 
