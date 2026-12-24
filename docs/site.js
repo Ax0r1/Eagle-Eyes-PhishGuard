@@ -331,7 +331,55 @@ const ORG_DIRECTORY = [
  {name:["ADCB","بنك أبوظبي التجاري"], aliases:["adcb","بنك أبوظبي التجاري"], numbers:["600502030"]},
  {name:["Mashreq","المشرق"], aliases:["mashreq","المشرق"], numbers:["042244444"]},
  {name:["ADIB","مصرف أبوظبي الإسلامي"], aliases:["adib","مصرف أبوظبي الإسلامي"], numbers:["600543216"]},
- {name:["Dubai Islamic Bank","بنك دبي الإسلامي"], aliases:["dib","dubai islamic bank","بنك دبي الإسلامي"], numbers:["046094444"]}
+ {name:["Dubai Islamic Bank","بنك دبي الإسلامي"], aliases:["dib","dubai islamic bank","بنك دبي الإسلامي"], numbers:["046094444"]},
+ /* Federal entities */
+ {name:["Ministry of Human Resources (MOHRE)","وزارة الموارد البشرية والتوطين"], aliases:["mohre","ministry of labour","ministry of labor","وزارة العمل","الموارد البشرية"], numbers:["600590000"]},
+ {name:["Ministry of Health (MOHAP)","وزارة الصحة"], aliases:["mohap","ministry of health","وزارة الصحة"], numbers:["80011111"]},
+ {name:["Ministry of Education","وزارة التربية والتعليم"], aliases:["ministry of education","وزارة التربية","وزارة التعليم"], numbers:["80051115"]},
+ {name:["Federal Tax Authority","الهيئة الاتحادية للضرائب"], aliases:["federal tax authority","fta","الضرائب"], numbers:["600599994"]},
+ {name:["UAE Central Bank","المصرف المركزي"], aliases:["central bank","المصرف المركزي","البنك المركزي"], numbers:["80022823"]},
+ {name:["TDRA","هيئة تنظيم الاتصالات"], aliases:["tdra","هيئة تنظيم الاتصالات"], numbers:["80012"]},
+ {name:["Etihad Water and Electricity","الاتحاد للماء والكهرباء"], aliases:["etihad water","الاتحاد للماء والكهرباء"], numbers:["8003392","992"]},
+ /* Abu Dhabi */
+ {name:["Abu Dhabi Government (TAMM)","حكومة أبوظبي — تم"], aliases:["tamm","abu dhabi government","حكومة أبوظبي","تم أبوظبي"], numbers:["800555"]},
+ {name:["TAQA Distribution (ADDC)","طاقة للتوزيع — أبوظبي"], aliases:["addc","taqa distribution","شركة أبوظبي للتوزيع","طاقة للتوزيع"], numbers:["8002332","991","992"]},
+ {name:["Al Ain Distribution (AADC)","شركة العين للتوزيع"], aliases:["aadc","al ain distribution","شركة العين للتوزيع"], numbers:["8009008"]},
+ {name:["Abu Dhabi Mobility (ITC)","مركز النقل المتكامل — أبوظبي"], aliases:["itc abu dhabi","abu dhabi mobility","مركز النقل المتكامل","درب"], numbers:["800850"]},
+ {name:["ADEK Abu Dhabi Education","دائرة التعليم والمعرفة أبوظبي"], aliases:["adek","دائرة التعليم والمعرفة"], numbers:["600555556"]},
+ {name:["Abu Dhabi Municipality","بلدية أبوظبي"], aliases:["abu dhabi municipality","بلدية أبوظبي"], numbers:["800555"]},
+ {name:["Department of Health Abu Dhabi","دائرة الصحة أبوظبي"], aliases:["department of health abu dhabi","دائرة الصحة أبوظبي"], numbers:["800555"]},
+ /* Dubai */
+ {name:["Dubai Municipality","بلدية دبي"], aliases:["dubai municipality","بلدية دبي"], numbers:["800900","042215555"]},
+ {name:["Dubai Health Authority (DHA)","هيئة الصحة بدبي"], aliases:["dha","dubai health authority","هيئة الصحة بدبي","هيئة الصحة في دبي"], numbers:["800342"]},
+ {name:["GDRFA Dubai","الإقامة وشؤون الأجانب دبي"], aliases:["gdrfa","residency dubai","الإقامة وشؤون الأجانب"], numbers:["8005111"]},
+ {name:["Dubai Courts","محاكم دبي"], aliases:["dubai courts","محاكم دبي"], numbers:["043347777"]},
+ {name:["KHDA Dubai Education","هيئة المعرفة بدبي"], aliases:["khda","هيئة المعرفة"], numbers:["043640000"]},
+ {name:["Dubai Land Department","دائرة الأراضي والأملاك دبي"], aliases:["dubai land department","دائرة الأراضي"], numbers:["8004488"]},
+ {name:["Dubai Economy (DED)","اقتصادية دبي"], aliases:["dubai economy","ded dubai","اقتصادية دبي","دائرة التنمية الاقتصادية دبي"], numbers:["600500006"]},
+ /* Sharjah */
+ {name:["Sharjah Municipality","بلدية الشارقة"], aliases:["sharjah municipality","بلدية الشارقة"], numbers:["993","065623333"]},
+ {name:["SEWA Sharjah","هيئة كهرباء ومياه الشارقة"], aliases:["sewa","هيئة كهرباء ومياه الشارقة","كهرباء الشارقة"], numbers:["991","600566665"]},
+ {name:["Sharjah Police non-emergency","شرطة الشارقة — غير الطارئ"], aliases:["sharjah police non emergency"], numbers:["800151"]},
+ {name:["Sharjah Economic Development (SEDD)","دائرة التنمية الاقتصادية الشارقة"], aliases:["sedd","اقتصادية الشارقة"], numbers:["065122222"]},
+ /* Ajman */
+ {name:["Ajman Government Contact Centre","مركز اتصال حكومة عجمان"], aliases:["ajman government","حكومة عجمان","مركز اتصال عجمان"], numbers:["80070"]},
+ {name:["Ajman Municipality","بلدية عجمان"], aliases:["ajman municipality","بلدية عجمان","دائرة البلدية والتخطيط عجمان"], numbers:["80070","067422331"]},
+ {name:["Ajman Transport Authority","هيئة النقل عجمان"], aliases:["ajman transport","هيئة النقل عجمان"], numbers:["600599997","80070"]},
+ {name:["Ajman Police GHQ","القيادة العامة لشرطة عجمان"], aliases:["ajman police ghq"], numbers:["067409999","999"]},
+ {name:["Ajman Economic Development","دائرة التنمية الاقتصادية عجمان"], aliases:["ajman ded","اقتصادية عجمان"], numbers:["067033888"]},
+ /* Ras Al Khaimah */
+ {name:["RAK Municipality","بلدية رأس الخيمة"], aliases:["rak municipality","ras al khaimah municipality","بلدية رأس الخيمة"], numbers:["072466666"]},
+ {name:["RAK Government","حكومة رأس الخيمة"], aliases:["rak government","ras al khaimah government","حكومة رأس الخيمة"], numbers:["072333333"]},
+ {name:["RAK Public Services Department","دائرة الخدمات العامة رأس الخيمة"], aliases:["rak public services","الخدمات العامة رأس الخيمة"], numbers:["8008118"]},
+ /* Fujairah */
+ {name:["Fujairah Municipality","بلدية الفجيرة"], aliases:["fujairah municipality","بلدية الفجيرة"], numbers:["80036","092227000"]},
+ {name:["Fujairah Government","حكومة الفجيرة"], aliases:["fujairah government","حكومة الفجيرة"], numbers:["800385","092222111"]},
+ {name:["Fujairah Chamber","غرفة تجارة الفجيرة"], aliases:["fujairah chamber","غرفة تجارة الفجيرة"], numbers:["092230000"]},
+ /* Umm Al Quwain */
+ {name:["Umm Al Quwain Municipality","بلدية أم القيوين"], aliases:["umm al quwain municipality","uaq municipality","بلدية أم القيوين"], numbers:["067656145"]},
+ {name:["Umm Al Quwain Government","حكومة أم القيوين"], aliases:["umm al quwain government","uaq government","حكومة أم القيوين"], numbers:["067656666"]},
+ {name:["UAQ Economic Development","دائرة التنمية الاقتصادية أم القيوين"], aliases:["uaq ded","اقتصادية أم القيوين"], numbers:["067064000"]}
+
 ];
 function claimedOrgEvidence(rawPhone, rawOrg, add, check) {
   const orgText = String(rawOrg || "").trim().toLowerCase();
@@ -349,6 +397,7 @@ function claimedOrgEvidence(rawPhone, rawOrg, add, check) {
   if (match) {
     check("Number matches an official " + org.name[0] + " number (" + org.numbers.join(" / ") + ")",
       "الرقم يطابق رقماً رسمياً لـ" + org.name[1] + " (" + org.numbers.join(" / ") + ")");
+    return true;
   } else {
     add("claimed_org_number_mismatch", "phone", 55, "OWASP phishing indicators",
       "FAKE NUMBER — caller claims " + org.name[0] + " but the number is not official",
@@ -842,8 +891,9 @@ function analyse(input) {
         qrPayload.slice(0, 80), qrPayload.slice(0, 80));
     }
   }
-  if (input.phone) phoneEvidence(input.phone, add, check);
-  if (input.phone && input.claimedOrg) claimedOrgEvidence(input.phone, input.claimedOrg, add, check);
+  const orgVerified = input.phone && input.claimedOrg
+    ? claimedOrgEvidence(input.phone, input.claimedOrg, add, check) : false;
+  if (input.phone && !orgVerified) phoneEvidence(input.phone, add, check);
 
   evidence.sort((a, b) => b.points - a.points);
   const rawScore = evidence.reduce((sum, e) => sum + e.points, 0);
