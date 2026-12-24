@@ -175,7 +175,7 @@ unpacked, terminal ready. All demo inputs use fake/example domains.
 
 Delivered: deep-scan sandbox, domain-age/DNS/TLS checks,
 threat-intel feed import, `.eml` ingestion, case history with
-HTML/STIX/CSV export, 11 Gulf scam-pattern families, 132-case
+HTML/STIX/CSV export, 37 Gulf scam-pattern families, 132-case
 evaluation.
 
 Delivered: QR-code (quishing) decoding, bundled
