@@ -585,6 +585,26 @@ function analyse(input) {
         "Legitimate services use named domains with certificates; raw IPs evade reputation and brand checks.",
         "الخدمات الشرعية تستخدم نطاقات مسماة بشهادات؛ عناوين IP تتفادى فحوص السمعة والعلامة.");
     }
+
+  /* Homograph defence: confusable skeleton + mixed-script detection */
+  const CONFUSABLES = {"а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","к":"k","м":"m","н":"h","т":"t","в":"b","і":"i","ј":"j","ѕ":"s","һ":"h","ԁ":"d","ɡ":"g","ο":"o","α":"a","ε":"e","ι":"i","κ":"k","ν":"v","ρ":"p","τ":"t","υ":"u","χ":"x","ω":"w","٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9","０":"0","１":"1","ａ":"a","ｅ":"e","ｏ":"o","ｐ":"p","ｓ":"s"};
+  const rawHost = (candidate.match(/^[a-z]+:\/\/(?:[^@/]*@)?([^\/:?#]+)/i) || [])[1] || host;
+  const skeleton = rawHost.split("").map((c) => CONFUSABLES[c] || c).join("");
+  const scripts = new Set();
+  for (const c of rawHost) {
+    if (/[a-z0-9-]/.test(c)) scripts.add("latin");
+    else if (/[\u0400-\u04FF]/.test(c)) scripts.add("cyrillic");
+    else if (/[\u0370-\u03FF]/.test(c)) scripts.add("greek");
+    else if (/[\u0600-\u06FF]/.test(c)) scripts.add("arabic");
+  }
+  if (scripts.size > 1) {
+    add("mixed_script_domain", "evasion", 45, "MITRE T1566 · NIST SP 800-177",
+      "Mixed-script domain (homograph attack pattern)",
+      "نطاق مختلط الأبجديات — نمط هجوم هموغراف",
+      "The domain mixes alphabets (" + Array.from(scripts).join(" + ") +
+        ") so lookalike letters imitate a trusted name. Skeleton reads: " + skeleton,
+      "النطاق يخلط الأبجديات لتقليد اسم موثوق بحروف مشابهة. القراءة الحقيقية: " + skeleton);
+  }
     if (host.includes("xn--")) {
       add("punycode_homograph", "evasion", 35, "MITRE T1566 · NIST SP 800-177",
         "Punycode domain (possible homograph attack)",
@@ -1019,7 +1039,8 @@ if (typeof document !== "undefined") {
       sysOnline: "SYSTEM ONLINE", threatLevel: "THREAT LEVEL", elevated: "ELEVATED",
       kicker: "UAE · ARABIC-FIRST · EXPLAINABLE · LOCAL-FIRST",
       heroSub: "Paste a suspicious link, message, phone number or QR code. Eighteen specialist agents check it instantly — in Arabic or English — and explain every point of the score. Nothing leaves your browser.",
-      cta: "OPEN ANALYSER CONSOLE", github: "FULL VERSION ON GITHUB",
+      cta: "OPEN ANALYSER CONSOLE",
+      installApp: "INSTALL APP", github: "FULL VERSION ON GITHUB",
       statCases: "labelled evaluation cases", statAgents: "specialist agents",
       statFamilies: "Gulf scam families", statTests: "automated tests · CI green",
       statFp: "false positives on evaluation set",
@@ -1724,3 +1745,31 @@ if (typeof document !== "undefined") {
     document.addEventListener("DOMContentLoaded", init);
   } else { init(); }
 }
+
+/* PWA: share-target intake (forward a suspicious message/link to the app)
+   and install prompt. */
+(function () {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  try {
+    const q = new URLSearchParams(location.search);
+    const shared = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join(" ");
+    if (shared) {
+      const urlMatch = shared.match(/https?:\/\/[^\s]+/);
+      const msg = document.getElementById("msgInput");
+      const url = document.getElementById("urlInput");
+      if (urlMatch && url) url.value = urlMatch[0];
+      if (msg) msg.value = shared.replace(urlMatch ? urlMatch[0] : "", "").trim();
+    }
+  } catch (e) { /* intake is best-effort */ }
+  let deferredInstall = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault(); deferredInstall = e;
+    const btn = document.getElementById("installBtn");
+    if (btn) btn.hidden = false;
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "installBtn" && deferredInstall) {
+      deferredInstall.prompt(); deferredInstall = null; e.target.hidden = true;
+    }
+  });
+})();
