@@ -1,0 +1,2 @@
+[console_scripts]
+phishguard = app.cli:main

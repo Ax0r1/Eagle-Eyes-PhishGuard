@@ -1,0 +1,8 @@
+{
+  "tests/test_cases_report.py::TestClient": true,
+  "tests/test_cases_report.py::TestCaseStore": true,
+  "tests/test_cases_report.py::TestReportExport": true,
+  "tests/test_cases_report.py::TestCaseEndpoints": true,
+  "tests/test_v4_platform.py::TestClient": true,
+  "tests/test_v5_soc.py::TestClient": true
+}
