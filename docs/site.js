@@ -172,7 +172,7 @@ function severity(points) {
     : points >= 10 ? "medium" : "low";
 }
 
-/* ---- v3: phone checker, QR payload, threat-feed import ---- */
+/* ---- phone checker, QR payload, threat-feed import ---- */
 const OFFICIAL_UAE = {
   "999": ["UAE Police emergency", "طوارئ شرطة الإمارات"],
   "998": ["UAE Ambulance emergency", "طوارئ الإسعاف"],

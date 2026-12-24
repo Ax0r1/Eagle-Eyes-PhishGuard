@@ -145,7 +145,7 @@ change can be judged case by case instead of by a single percentage.
 
 `data/eval_unseen.json` is a second, independent measurement: 48
 cases (20 phishing / 10 suspicious / 18 benign, Arabic and English)
-written after the v5 engine was frozen, from lure intent —
+written after the engine was frozen, from lure intent —
 paraphrases that avoid the known formulations, obfuscations
 (letter-spacing, defanged bracketed domains, punycode), BEC and
 task-scam rewordings, and hard negatives (legitimate OTP delivery,
@@ -160,7 +160,7 @@ Run it with:
 python scripts/evaluate_unseen.py
 ```
 
-Measured 2026-12-23, deterministic mode, engine as frozen at v5
+Measured 2026-12-23, deterministic mode, engine as frozen at v1.0
 (plus one crash fix, below):
 
 | Metric | Curated 132 (calibrated against) | Unseen 48 (independent) |

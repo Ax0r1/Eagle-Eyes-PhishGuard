@@ -225,7 +225,7 @@ data, or real phishing payloads with victim data in issues or examples.
 
 MIT. See [LICENSE](LICENSE).
 
-## SOC incidents, multi-tenancy, observability (v5)
+## SOC incidents, multi-tenancy, observability
 
 - **Incidents**: `POST/GET/PATCH/DELETE /v1/incidents`, validated status
   workflow (`new -> triaged -> investigating -> contained -> resolved

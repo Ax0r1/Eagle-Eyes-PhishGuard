@@ -173,12 +173,12 @@ unpacked, terminal ready. All demo inputs use fake/example domains.
 
 ## 7. Roadmap
 
-Delivered in v2.0: deep-scan sandbox, domain-age/DNS/TLS checks,
+Delivered: deep-scan sandbox, domain-age/DNS/TLS checks,
 threat-intel feed import, `.eml` ingestion, case history with
 HTML/STIX/CSV export, 11 Gulf scam-pattern families, 132-case
 evaluation.
 
-Delivered after v2.0: QR-code (quishing) decoding, bundled
+Delivered: QR-code (quishing) decoding, bundled
 Arabic+English OCR in the Docker image, visual brand-similarity agent,
 threat graph/campaigns, SOC incidents, multi-tenancy, STIX/TAXII and
 SIEM/SOAR adapters, PostgreSQL/pgvector schema and Redis job queue

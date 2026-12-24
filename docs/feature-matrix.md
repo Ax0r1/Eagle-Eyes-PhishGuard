@@ -1,4 +1,4 @@
-# Feature implementation matrix (v4)
+# Feature implementation matrix (v1.0)
 
 Honest status per capability. "Unconfigured" means the real adapter is
 implemented but needs operator credentials; it never fabricates results.
@@ -20,9 +20,9 @@ implemented but needs operator credentials; it never fabricates results.
 | Threat graph / campaign correlation | Partial | Endpoints consumed by dashboard when present |
 | SOC dashboard (stats, cases, integrations) | Implemented | Bilingual Arabic RTL / English |
 | Browser extension, installable PWA web edition | Implemented | Offline heuristic fallback |
-| Multi-tenancy + RBAC (API keys) | Implemented (v5) | Org isolation; SSO/MFA not yet |
+| Multi-tenancy + RBAC (API keys) | Implemented | Org isolation; SSO/MFA not yet |
 | Telegram / WhatsApp official integrations | Not yet | Requires platform business accounts |
-| Voice-phishing transcript analysis | Implemented (v4) | Transcript text analysed; speech-to-text itself not bundled |
+| Voice-phishing transcript analysis | Implemented (v1.0) | Transcript text analysed; speech-to-text itself not bundled |
 | STIX 2.1 / TAXII client | Partial (v5) | Implemented; live sync needs operator server credentials |
 | PostgreSQL+pgvector / Redis jobs | Partial | Migrations, repository, queue + worker implemented; live servers not exercised in dev env. Kafka/Kubernetes not yet |
 | ClamAV / YARA attachment scanning | Partial | Adapters + compose service; engines active only when daemon/rules present |

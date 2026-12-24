@@ -1,4 +1,4 @@
-# Known limitations (v4)
+# Known limitations (v1.0)
 
 - **No tool catches everything.** Evaluation numbers come from the
   project's own labelled set (see `docs/evaluation.md`); they are not a
