@@ -448,7 +448,21 @@ const ORG_DIRECTORY = [
  {name:["UAQ Tourism and Archaeology","دائرة السياحة والآثار أم القيوين"], aliases:["uaq tourism","سياحة أم القيوين"], numbers:["067650888"]},
  {name:["UAQ Finance Department","دائرة المالية أم القيوين"], aliases:["uaq finance","مالية أم القيوين"], numbers:["067655551"]},
  {name:["UAQ Urban Planning","دائرة التخطيط العمراني أم القيوين"], aliases:["uaq urban planning","التخطيط العمراني أم القيوين"], numbers:["067655554"]},
- {name:["Smart UAQ eGovernment","أم القيوين الذكية"], aliases:["smart uaq","أم القيوين الذكية"], numbers:["067641000"]}
+ {name:["Smart UAQ eGovernment","أم القيوين الذكية"], aliases:["smart uaq","أم القيوين الذكية"], numbers:["067641000"]},
+ /* Complete-directory expansion */
+ {name:["Emirates Health Services (EHS)","مؤسسة الإمارات للخدمات الصحية"], aliases:["emirates health services","ehs","الخدمات الصحية"], numbers:["8008877"]},
+ {name:["Zakat Fund","صندوق الزكاة"], aliases:["zakat fund","صندوق الزكاة"], numbers:["8008222"]},
+ {name:["Awqaf Islamic Affairs","الهيئة العامة للشؤون الإسلامية والأوقاف"], aliases:["awqaf","الشؤون الإسلامية","الأوقاف"], numbers:["80029723"]},
+ {name:["GPSSA Pension Authority","الهيئة العامة للمعاشات"], aliases:["gpssa","pension authority","المعاشات"], numbers:["80010"]},
+ {name:["Ministry of Climate Change and Environment","وزارة التغير المناخي والبيئة"], aliases:["moccae","ministry of climate","التغير المناخي"], numbers:["8003050"]},
+ {name:["Sheikh Zayed Housing Programme","برنامج الشيخ زايد للإسكان"], aliases:["zayed housing","برنامج الشيخ زايد للإسكان","الإسكان"], numbers:["80092933","046055555"]},
+ {name:["Abu Dhabi Customs","جمارك أبوظبي"], aliases:["abu dhabi customs","جمارك أبوظبي"], numbers:["800555"]},
+ {name:["Environment Agency Abu Dhabi","هيئة البيئة أبوظبي"], aliases:["ead","environment agency abu dhabi","هيئة البيئة"], numbers:["800555","024454777"]},
+ {name:["AD Ports Group","مجموعة موانئ أبوظبي"], aliases:["ad ports","abu dhabi ports","موانئ أبوظبي"], numbers:["800102030"]},
+ {name:["Digital Dubai","دبي الرقمية"], aliases:["digital dubai","smart dubai","دبي الرقمية"], numbers:["600560000"]},
+ {name:["Dubai Government (Ahlan Dubai)","حكومة دبي — أهلاً دبي"], aliases:["ahlan dubai","dubai government","حكومة دبي"], numbers:["600545555"]},
+ {name:["Emirates Transport","مواصلات الإمارات"], aliases:["emirates transport","مواصلات الإمارات"], numbers:["8006006"]}
+
 
 
 ];
