@@ -303,6 +303,63 @@ function phoneEvidence(raw, add, check) {
   }
 }
 
+
+/* Official UAE government / authority / bank directory: claimed-organisation
+   verification. Numbers are the publicly published official contact numbers. */
+const ORG_DIRECTORY = [
+ {name:["Dubai Police","شرطة دبي"], aliases:["dubai police","شرطة دبي"], numbers:["999","901"]},
+ {name:["Abu Dhabi Police","شرطة أبوظبي"], aliases:["abu dhabi police","ad police","شرطة أبوظبي","شرطة ابوظبي"], numbers:["999","8002626"]},
+ {name:["Sharjah Police","شرطة الشارقة"], aliases:["sharjah police","شرطة الشارقة"], numbers:["999","065631111"]},
+ {name:["Ajman Police","شرطة عجمان"], aliases:["ajman police","شرطة عجمان"], numbers:["999","067401999"]},
+ {name:["Ras Al Khaimah Police","شرطة رأس الخيمة"], aliases:["ras al khaimah police","rak police","شرطة رأس الخيمة"], numbers:["999","072350000"]},
+ {name:["Fujairah Police","شرطة الفجيرة"], aliases:["fujairah police","شرطة الفجيرة"], numbers:["999","092220000"]},
+ {name:["Umm Al Quwain Police","شرطة أم القيوين"], aliases:["umm al quwain police","uaq police","شرطة أم القيوين"], numbers:["999","067660000"]},
+ {name:["UAE Police / Ministry of Interior","وزارة الداخلية"], aliases:["police","ministry of interior","moi","الشرطة","وزارة الداخلية"], numbers:["999","8005000"]},
+ {name:["UAE Ambulance","الإسعاف"], aliases:["ambulance","الإسعاف","الاسعاف"], numbers:["998"]},
+ {name:["UAE Civil Defence","الدفاع المدني"], aliases:["civil defence","civil defense","fire","الدفاع المدني"], numbers:["997"]},
+ {name:["RAKTA","هيئة رأس الخيمة للمواصلات"], aliases:["rakta","راكتا","هيئة رأس الخيمة للمواصلات"], numbers:["8001700"]},
+ {name:["RTA Dubai","هيئة الطرق والمواصلات"], aliases:["rta","هيئة الطرق والمواصلات"], numbers:["8009090"]},
+ {name:["Salik","سالك"], aliases:["salik","سالك"], numbers:["80072545"]},
+ {name:["DEWA","هيئة كهرباء ومياه دبي"], aliases:["dewa","ديوا","هيئة كهرباء ومياه دبي"], numbers:["991","046019999"]},
+ {name:["UAE PASS","الهوية الرقمية"], aliases:["uae pass","uaepass","الهوية الرقمية"], numbers:["600561111"]},
+ {name:["ICP","الهيئة الاتحادية للهوية والجنسية"], aliases:["icp","الهوية والجنسية","الهيئة الاتحادية للهوية"], numbers:["600522222"]},
+ {name:["Emirates Post","بريد الإمارات"], aliases:["emirates post","بريد الإمارات"], numbers:["600599999"]},
+ {name:["etisalat / e&","اتصالات"], aliases:["etisalat","e&","اتصالات"], numbers:["101","800101"]},
+ {name:["du","دو"], aliases:["du telecom","دو"], numbers:["155","800155"]},
+ {name:["Emirates NBD","الإمارات دبي الوطني"], aliases:["emirates nbd","enbd","الإمارات دبي الوطني"], numbers:["600540000"]},
+ {name:["FAB","بنك أبوظبي الأول"], aliases:["fab","first abu dhabi bank","بنك أبوظبي الأول"], numbers:["600525500"]},
+ {name:["ADCB","بنك أبوظبي التجاري"], aliases:["adcb","بنك أبوظبي التجاري"], numbers:["600502030"]},
+ {name:["Mashreq","المشرق"], aliases:["mashreq","المشرق"], numbers:["042244444"]},
+ {name:["ADIB","مصرف أبوظبي الإسلامي"], aliases:["adib","مصرف أبوظبي الإسلامي"], numbers:["600543216"]},
+ {name:["Dubai Islamic Bank","بنك دبي الإسلامي"], aliases:["dib","dubai islamic bank","بنك دبي الإسلامي"], numbers:["046094444"]}
+];
+function claimedOrgEvidence(rawPhone, rawOrg, add, check) {
+  const orgText = String(rawOrg || "").trim().toLowerCase();
+  if (!orgText || !String(rawPhone || "").trim()) return;
+  const org = ORG_DIRECTORY.find((o) => o.aliases.some((a) => orgText.includes(a)));
+  if (!org) {
+    check("Claimed organisation not in the official directory — verify it through official channels",
+      "الجهة المدّعاة ليست في الدليل الرسمي — تحقق منها عبر القنوات الرسمية");
+    return;
+  }
+  const { digits } = normalisePhone(rawPhone);
+  const local = digits.startsWith("971") && digits.length >= 11 ? "0" + digits.slice(3) : digits;
+  const intlRest = digits.startsWith("971") ? digits.slice(3) : null;
+  const match = org.numbers.some((n) => digits === n || local === n || intlRest === n);
+  if (match) {
+    check("Number matches an official " + org.name[0] + " number (" + org.numbers.join(" / ") + ")",
+      "الرقم يطابق رقماً رسمياً لـ" + org.name[1] + " (" + org.numbers.join(" / ") + ")");
+  } else {
+    add("claimed_org_number_mismatch", "phone", 55, "OWASP phishing indicators",
+      "FAKE NUMBER — caller claims " + org.name[0] + " but the number is not official",
+      "رقم مزيف — المتصل يدّعي أنه " + org.name[1] + " لكن الرقم ليس رسمياً",
+      "The real official " + org.name[0] + " number is " + org.numbers.join(" / ") +
+        ". The entered number (" + digits + ") does not match it. Hang up and call the official number yourself.",
+      "الرقم الرسمي الحقيقي لـ" + org.name[1] + " هو " + org.numbers.join(" / ") +
+        ". الرقم المدخل (" + digits + ") لا يطابقه. أغلق الخط واتصل بالرقم الرسمي بنفسك.");
+  }
+}
+
 /* Parse a user-supplied threat feed (txt / CSV / URLhaus-style) locally. */
 function parseFeed(text) {
   const entries = new Set();
@@ -786,6 +843,7 @@ function analyse(input) {
     }
   }
   if (input.phone) phoneEvidence(input.phone, add, check);
+  if (input.phone && input.claimedOrg) claimedOrgEvidence(input.phone, input.claimedOrg, add, check);
 
   evidence.sort((a, b) => b.points - a.points);
   const rawScore = evidence.reduce((sum, e) => sum + e.points, 0);
@@ -872,6 +930,8 @@ if (typeof document !== "undefined") {
       qrUploadSub: "Tap to choose an image, or drag & drop it here — decoded locally, never uploaded",
       phoneHint: "Checks official UAE helplines, premium-rate patterns and lookalike numbers.",
       phoneLabel: "PHONE NUMBER · CALLER / SENDER",
+      claimedOrgLabel: "WHO DID THE CALLER CLAIM TO BE? (OPTIONAL)",
+      claimedOrgHint: "We match the number against the official directory and show you the real number if it is fake.",
       qrLabel: "QR CODE · DECODED PAYLOAD",
       feedLabel: "THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)",
       qrDecoded: "QR decoded locally: ", qrNone: "No QR code found in that image.",
@@ -966,6 +1026,8 @@ if (typeof document !== "undefined") {
       qrUploadSub: "اضغط لاختيار صورة، أو اسحبها وأفلتها هنا — يُفك محلياً ولا يُرفع أبداً",
       phoneHint: "يفحص خطوط المساعدة الرسمية في الإمارات وأنماط الأرقام المميزة والأرقام المشابهة.",
       phoneLabel: "رقم الهاتف · المتصل / المرسل",
+      claimedOrgLabel: "من ادّعى المتصل أنه يمثّل؟ (اختياري)",
+      claimedOrgHint: "نطابق الرقم مع الدليل الرسمي ونعرض لك الرقم الحقيقي إذا كان مزيفاً.",
       qrLabel: "رمز QR · الحمولة المفكوكة",
       feedLabel: "خلاصة التهديدات · استيراد TXT / CSV (محلي فقط)",
       qrDecoded: "تم فك QR محلياً: ", qrNone: "لم يُعثر على رمز QR في الصورة.",
@@ -1231,6 +1293,7 @@ if (typeof document !== "undefined") {
       text: [$("textInput").value, $("shotText").value]
         .filter((v) => v.trim()).join("\n"),
       phone: $("phoneInput").value,
+      claimedOrg: ($("claimedOrgInput") || {}).value || "",
       qrPayload: $("qrInput").value.trim() || shotQrPayload,
       feed: threatFeed };
     const result = analyse(input);
