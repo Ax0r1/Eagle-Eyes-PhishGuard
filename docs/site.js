@@ -425,6 +425,11 @@ function claimedOrgEvidence(rawPhone, rawOrg, add, check) {
   if (match) {
     check("Number matches an official " + org.name[0] + " number (" + org.numbers.join(" / ") + ")",
       "الرقم يطابق رقماً رسمياً لـ" + org.name[1] + " (" + org.numbers.join(" / ") + ")");
+    add("caller_id_spoofable", "phone", 15, "MITRE T1566.004 voice phishing",
+      "Official-looking number — but caller-ID can be spoofed",
+      "رقم يبدو رسمياً — لكن يمكن تزوير رقم المتصل",
+      "The number matches the official directory, yet fraudsters can display 999 or any official number. Judge the call by behaviour: real authorities never ask for OTP, PIN, money or app installs. If in doubt, hang up and call " + org.numbers.join(" / ") + " yourself.",
+      "الرقم يطابق الدليل الرسمي، لكن المحتالين يستطيعون إظهار 999 أو أي رقم رسمي. احكم على المكالمة من السلوك: الجهات الحقيقية لا تطلب رمزاً أو مالاً أو تثبيت تطبيق. عند الشك أغلق الخط واتصل بـ" + org.numbers.join(" / ") + " بنفسك.");
     return true;
   } else {
     add("claimed_org_number_mismatch", "phone", 55, "OWASP phishing indicators",
@@ -434,6 +439,43 @@ function claimedOrgEvidence(rawPhone, rawOrg, add, check) {
         ". The entered number (" + digits + ") does not match it. Hang up and call the official number yourself.",
       "الرقم الرسمي الحقيقي لـ" + org.name[1] + " هو " + org.numbers.join(" / ") +
         ". الرقم المدخل (" + digits + ") لا يطابقه. أغلق الخط واتصل بالرقم الرسمي بنفسك.");
+  }
+}
+
+
+/* Caller-ID spoofing defence: an official-looking number proves nothing.
+   Behaviour during the call is the real signal. */
+const CALL_BEHAVIOUR = {
+  secret: [55, "Caller asked for OTP / PIN / password",
+    "المتصل طلب رمز التحقق أو الرقم السري",
+    "No UAE police force, bank or government body ever asks for your OTP, PIN or password by phone. This alone proves fraud, even if the number showed 999.",
+    "لا تطلب أي جهة رسمية في الإمارات رمز التحقق أو الرقم السري هاتفياً. هذا وحده يثبت الاحتيال حتى لو ظهر الرقم 999."],
+  money: [55, "Caller asked for money / transfer to a safe account",
+    "المتصل طلب مالاً أو تحويلاً إلى حساب آمن",
+    "There is no such thing as a police safe account. Hang up and call the official number yourself.",
+    "لا يوجد شيء اسمه حساب آمن لدى الشرطة. أغلق الخط واتصل بالرقم الرسمي بنفسك."],
+  pressure: [30, "Threats / deadline pressure during the call",
+    "تهديد وضغط بالمهلة أثناء المكالمة",
+    "Arrest and freeze threats with a deadline are the core script of impersonation fraud.",
+    "التهديد بالقبض والتجميد مع مهلة هو النص الأساسي لاحتيال انتحال الصفة."],
+  secrecy: [30, "Secrecy demand — stay on the line, tell no one",
+    "طلب السرية — ابق على الخط ولا تخبر أحداً",
+    "Isolation is how fraudsters stop victims verifying with family or the real authority.",
+    "العزل هو كيف يمنع المحتالون الضحية من التحقق مع العائلة أو الجهة الحقيقية."],
+  app: [55, "Caller asked to install an app / share the screen",
+    "المتصل طلب تثبيت تطبيق أو مشاركة الشاشة",
+    "Remote-access apps hand the fraudster your phone and banking apps. Never install anything at a caller's request.",
+    "تطبيقات التحكم عن بعد تسلّم المحتال هاتفك وتطبيقاتك البنكية. لا تثبّت شيئاً بطلب متصل."]
+};
+function callBehaviourEvidence(list, add, check) {
+  for (const key of (list || [])) {
+    const b = CALL_BEHAVIOUR[key];
+    if (b) add("call_behaviour_" + key, "phone", b[0],
+      "MITRE T1566.004 voice phishing", b[1], b[2], b[3], b[4]);
+  }
+  if ((list || []).length) {
+    check("Caller-ID can be spoofed — even 999 on screen proves nothing. Hang up and call the official number yourself.",
+      "يمكن تزوير رقم المتصل — حتى ظهور 999 لا يثبت شيئاً. أغلق الخط واتصل بالرقم الرسمي بنفسك.");
   }
 }
 
@@ -922,6 +964,7 @@ function analyse(input) {
   const orgVerified = input.phone && input.claimedOrg
     ? claimedOrgEvidence(input.phone, input.claimedOrg, add, check) : false;
   if (input.phone && !orgVerified) phoneEvidence(input.phone, add, check);
+  if (input.callBehaviour) callBehaviourEvidence(input.callBehaviour, add, check);
 
   evidence.sort((a, b) => b.points - a.points);
   const rawScore = evidence.reduce((sum, e) => sum + e.points, 0);
@@ -1010,6 +1053,12 @@ if (typeof document !== "undefined") {
       phoneLabel: "PHONE NUMBER · CALLER / SENDER",
       claimedOrgLabel: "WHO DID THE CALLER CLAIM TO BE? (OPTIONAL)",
       claimedOrgHint: "We match the number against the official directory and show you the real number if it is fake.",
+      callBehaviourLabel: "DURING THE CALL, DID THEY…? (TICK ALL THAT HAPPENED)",
+      cbSecret: "Ask for OTP / PIN / password",
+      cbMoney: "Ask for money / transfer to a \"safe account\"",
+      cbPressure: "Threaten arrest / freeze / deadline pressure",
+      cbSecrecy: "Say \"don't tell anyone, stay on the line\"",
+      cbApp: "Ask to install an app / share screen",
       qrLabel: "QR CODE · DECODED PAYLOAD",
       feedLabel: "THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)",
       qrDecoded: "QR decoded locally: ", qrNone: "No QR code found in that image.",
@@ -1106,6 +1155,12 @@ if (typeof document !== "undefined") {
       phoneLabel: "رقم الهاتف · المتصل / المرسل",
       claimedOrgLabel: "من ادّعى المتصل أنه يمثّل؟ (اختياري)",
       claimedOrgHint: "نطابق الرقم مع الدليل الرسمي ونعرض لك الرقم الحقيقي إذا كان مزيفاً.",
+      callBehaviourLabel: "أثناء المكالمة، هل فعل المتصل شيئاً من هذا؟ (علّم كل ما حدث)",
+      cbSecret: "طلب رمز التحقق / الرقم السري / كلمة المرور",
+      cbMoney: "طلب مالاً / تحويلاً إلى \"حساب آمن\"",
+      cbPressure: "هدد بالقبض / التجميد / ضغط بالمهلة",
+      cbSecrecy: "قال \"لا تخبر أحداً وابق على الخط\"",
+      cbApp: "طلب تثبيت تطبيق / مشاركة الشاشة",
       qrLabel: "رمز QR · الحمولة المفكوكة",
       feedLabel: "خلاصة التهديدات · استيراد TXT / CSV (محلي فقط)",
       qrDecoded: "تم فك QR محلياً: ", qrNone: "لم يُعثر على رمز QR في الصورة.",
@@ -1372,6 +1427,7 @@ if (typeof document !== "undefined") {
         .filter((v) => v.trim()).join("\n"),
       phone: $("phoneInput").value,
       claimedOrg: ($("claimedOrgInput") || {}).value || "",
+      callBehaviour: Array.from(document.querySelectorAll("#callBehaviour input:checked")).map((c) => c.value),
       qrPayload: $("qrInput").value.trim() || shotQrPayload,
       feed: threatFeed };
     const result = analyse(input);

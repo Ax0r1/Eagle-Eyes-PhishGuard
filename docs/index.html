@@ -122,6 +122,15 @@
             <input id="claimedOrgInput" type="text" autocomplete="off" spellcheck="false" placeholder="Dubai Police · Emirates NBD · Salik">
           </label>
           <p class="mode-hint" data-i18n="claimedOrgHint">We match the number against the official directory and show you the real number if it is fake.</p>
+          <div class="fld"><span class="fld-label mono" data-i18n="callBehaviourLabel">DURING THE CALL, DID THEY…? (TICK ALL THAT HAPPENED)</span>
+            <div class="chips" id="callBehaviour">
+              <label class="chip"><input type="checkbox" value="secret"> <span data-i18n="cbSecret">Ask for OTP / PIN / password</span></label>
+              <label class="chip"><input type="checkbox" value="money"> <span data-i18n="cbMoney">Ask for money / transfer to a "safe account"</span></label>
+              <label class="chip"><input type="checkbox" value="pressure"> <span data-i18n="cbPressure">Threaten arrest / freeze / deadline pressure</span></label>
+              <label class="chip"><input type="checkbox" value="secrecy"> <span data-i18n="cbSecrecy">Say "don't tell anyone, stay on the line"</span></label>
+              <label class="chip"><input type="checkbox" value="app"> <span data-i18n="cbApp">Ask to install an app / share screen</span></label>
+            </div>
+          </div>
         </div>
         <label class="fld"><span class="fld-label mono" data-i18n="feedLabel">THREAT FEED · IMPORT TXT / CSV (LOCAL ONLY)</span>
           <input id="feedFile" type="file" accept=".txt,.csv,text/plain,text/csv">
