@@ -12,7 +12,7 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Arabic and English](https://img.shields.io/badge/languages-Arabic%20%2F%20English-gold)
 
-[Live SOC console](https://ax0r1.github.io/Eagle-Eyes-PhishGuard/) · [Quick start](#quick-start-cli-no-key-required) · [The 18 agents](#agents) · [Official-number directory](#official-number-directory-332-entities) · [Evaluation](docs/evaluation.md) · [Feature matrix](docs/feature-matrix.md) · [Honest limits](docs/limitations.md) · [Security](SECURITY.md)
+[Live SOC console](https://ax0r1.github.io/Eagle-Eyes-PhishGuard/) · [How to use it](#how-to-use-it--كيف-تستخدمه) · [The 18 agents](#agents) · [Official-number directory](#official-number-directory-332-entities) · [For developers](#for-developers-and-organisations) · [Evaluation](docs/evaluation.md) · [Feature matrix](docs/feature-matrix.md) · [Honest limits](docs/limitations.md) · [Security](SECURITY.md)
 
 **Eighteen specialist agents watch every link, message, call and QR code — and explain every point of the score.**
 
@@ -37,6 +37,65 @@ see `docs/evaluation.md` for numbers and honest caveats).
 > content you have received or are authorised to review. It never sends
 > phishing messages, never submits credentials, and never executes
 > attachments.
+
+## How to use it — كيف تستخدمه
+
+No account and no API key are needed for everyday checks. Choose whichever
+way suits you:
+
+### 1. On the website — nothing to install
+
+1. Open the live site: **https://ax0r1.github.io/Eagle-Eyes-PhishGuard/**
+2. Paste the suspicious **link or message**, or upload a **screenshot** or
+   **QR code**, or enter the **phone number** (and, if the caller claimed to
+   be an organisation, its name).
+3. Press **RUN ANALYSIS**. You get a clear risk score, the evidence behind
+   it, and what to do next.
+4. On your phone, use your browser's **Add to Home Screen** so PhishGuard
+   sits on your home screen like an app and opens in one tap.
+
+### 2. Android app — PHISH-GUARD
+
+Install the **PHISH-GUARD** Android app, then:
+
+- **Share to check:** in WhatsApp, SMS or any other app, tap **Share** on a
+  suspicious link or message and choose **PHISH-GUARD** — the verdict appears
+  without copying and pasting.
+- **Live Call Check:** if a suspicious call comes in, open the app, turn on
+  the speakerphone and press the Live Call Check button. The call is analysed
+  **on your phone only** — no audio or transcript is sent anywhere or stored,
+  and the transcript is deleted after the analysis. Numbers saved in your
+  contacts never trigger a warning.
+
+### 3. For organisations — server / computer install
+
+Companies, SOC teams and government entities can run PhishGuard on their own
+server or computer, with the dashboard, API and SOC reporting. See
+[For developers and organisations](#for-developers-and-organisations) below.
+
+<div dir="rtl" lang="ar">
+
+### بالعربية — ثلاث طرق بسيطة
+
+**١. من الموقع مباشرة، دون تثبيت:** افتح
+https://ax0r1.github.io/Eagle-Eyes-PhishGuard/ والصق الرابط أو الرسالة
+المشبوهة، أو ارفع لقطة شاشة أو رمز QR، أو أدخل رقم الهاتف (واسم الجهة التي
+ادّعى المتصل أنه منها إن وُجد)، ثم اضغط **RUN ANALYSIS** لتحصل على درجة
+الخطر والأدلة والخطوة التالية. وعلى هاتفك اختر **Add to Home Screen** من
+المتصفح ليصبح كتطبيق على شاشتك الرئيسية.
+
+**٢. تطبيق أندرويد PHISH-GUARD:** بعد التثبيت، شارك أي رابط أو رسالة مشبوهة
+من واتساب أو الرسائل النصية عبر زر **Share** واختر **PHISH-GUARD** لتظهر
+النتيجة فوراً. وللمكالمات المشبوهة افتح التطبيق وشغّل مكبر الصوت واضغط زر
+فحص المكالمة المباشر؛ يتم التحليل على هاتفك فقط، ولا يُرسل أي صوت أو نص
+إلى أي جهة ولا يُحفظ، ويُحذف النص بعد التحليل. والأرقام المحفوظة في جهات
+اتصالك لا تُطلق أي تحذير.
+
+**٣. للجهات والشركات:** يمكن تشغيل PhishGuard على خادم الجهة أو أجهزتها مع
+لوحة التحكم وواجهة API وتقارير مركز العمليات، كما في قسم المطوّرين
+والجهات بالأسفل.
+
+</div>
 
 ## Agents
 
@@ -98,7 +157,14 @@ and more — in Arabic and English.
 | `openai` / `claude` | Force a single provider |
 | `off` | Deterministic agents only |
 
-## Quick start (dashboard)
+## For developers and organisations
+
+Everything below this line is the technical side — dashboard, command line,
+API and Docker — for developers and organisations running PhishGuard on
+their own server or computer. Everyday users do not need any of it; the
+website and the app above are enough.
+
+### Quick start (dashboard)
 
 ```bash
 pip install -e '.[api]'
