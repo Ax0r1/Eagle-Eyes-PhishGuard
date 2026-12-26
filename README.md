@@ -1,4 +1,21 @@
-# Eagle-Eyes-PhishGuard
+<p align="center"><img src="docs/assets/phishguard-poster.svg" alt="Eagle-Eyes PhishGuard — 18-agent anti-phishing shield for the UAE" width="520"></p>
+
+# Eagle-Eyes-PhishGuard — عين الصقر
+
+[![CI](https://github.com/Ax0r1/Eagle-Eyes-PhishGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/Ax0r1/Eagle-Eyes-PhishGuard/actions/workflows/ci.yml)
+![Version 1.0](https://img.shields.io/badge/version-1.0-gold)
+![18 specialist agents](https://img.shields.io/badge/specialist%20agents-18-0a66c2)
+![332 verified entities](https://img.shields.io/badge/verified%20UAE%20entities-332-0a66c2)
+![37 Gulf scam families](https://img.shields.io/badge/Gulf%20scam%20families-37-c0392b)
+![196 tests](https://img.shields.io/badge/tests-196%20passing-brightgreen)
+![MIT License](https://img.shields.io/badge/license-MIT-blue)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![Arabic and English](https://img.shields.io/badge/languages-Arabic%20%2F%20English-gold)
+
+[Live SOC console](https://ax0r1.github.io/Eagle-Eyes-PhishGuard/) · [Quick start](#quick-start-cli-no-key-required) · [The 18 agents](#agents) · [Official-number directory](#official-number-directory-332-entities) · [Evaluation](docs/evaluation.md) · [Feature matrix](docs/feature-matrix.md) · [Honest limits](docs/limitations.md) · [Security](SECURITY.md)
+
+**Eighteen specialist agents watch every link, message, call and QR code — and explain every point of the score.**
+
 
 A local-first, multi-agent **defensive anti-phishing** analyser. It inspects
 URLs, messages, email metadata and attachment metadata, explains every
@@ -23,27 +40,53 @@ see `docs/evaluation.md` for numbers and honest caveats).
 
 ## Agents
 
-| Agent | Role |
-| --- | --- |
-| Orchestrator | Runs agents, reconciles opinions, owns the final verdict |
-| Ingestion & Privacy | Normalises input; redacts secrets/PII before any LLM call |
-| URL & Domain | Brand impersonation, typosquats, homograph/punycode, shorteners, IP hosts, `@`-hidden hosts, risky TLDs |
-| Email Authentication | SPF/DKIM/DMARC results, From/Reply-To/Return-Path mismatch, display-name spoofing |
-| Content & Brand | Urgency/threats, credential & OTP requests, unusual payment requests, link-text mismatch, quishing, prompt injection aimed at an AI reviewer |
-| Attachment | Double extensions, executables/scripts, macro documents, protected archives — static metadata only |
-| Threat Intel | Known-bad URL/domain matching from operator-supplied local feeds (txt/CSV/URLhaus format) |
-| Deep Scan | SSRF-safe page inspection: credential/card/OTP forms, cross-host form posts, hidden redirects — no JS, no form submission |
-| Domain Intel | Opt-in DNS, TLS certificate and domain-age (RDAP) checks with SSRF protections; never fetches the suspicious page |
-| Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (English/Arabic) |
-| Phone Number | Official UAE helpline allowlist (999/998/997/901, RAKTA 8001700, Aman 8002626), UAE numbering-plan checks, premium-rate callback and helpline-lookalike patterns |
-| QR Payload | Decoded QR payloads (quishing) routed through the URL/text agents, plus Wi-Fi/payment/call payload detection |
-| Dual LLM Analysts | Independent OpenAI and Claude opinions over the collected evidence |
-| Consensus & Risk | Deterministic evidence (60%) + LLM opinions (40%); agreement raises confidence, disagreement falls back to the evidence |
-| Reporter | Explainable report with evidence, indicators and a recommended action |
+| # | Agent | Role |
+| --- | --- | --- |
+| 01 | URL & Domain | Brand impersonation, typosquats, homograph/punycode, shorteners, IP hosts, `@`-hidden hosts, risky TLDs |
+| 02 | Email Authentication | SPF/DKIM/DMARC results, From/Reply-To/Return-Path mismatch, display-name spoofing |
+| 03 | Content & Brand | Urgency/threats, credential & OTP requests, unusual payment requests, link-text mismatch, quishing, prompt injection aimed at an AI reviewer |
+| 04 | Attachment | Double extensions, executables/scripts, macro documents, protected archives — static metadata only |
+| 05 | Threat Intel | Known-bad URL/domain matching from operator-supplied local feeds (txt/CSV/URLhaus format) |
+| 06 | Job Scam | Recruitment fraud: CV/document requests to personal free-mail, random-digit mailboxes, salary-with-no-experience bait, applicant fees (Arabic/English) |
+| 07 | Domain Intel | Opt-in DNS, TLS certificate and domain-age (RDAP) checks with SSRF protections; never fetches the suspicious page |
+| 08 | Deep Scan | SSRF-safe page inspection: credential/card/OTP forms, cross-host form posts, hidden redirects — no JS, no form submission |
+| 09 | Phone Number | Official UAE helpline allowlist (999/998/997/901 and more), UAE numbering-plan checks, premium-rate callback and helpline-lookalike patterns |
+| 10 | QR Payload | Decoded QR payloads (quishing) routed through the URL/text agents, plus Wi-Fi/payment/call payload detection |
+| 11 | BEC / Payment Fraud | Invoice redirection, bank-detail change requests, executive impersonation |
+| 12 | Attachment Intel | Archive, macro and magic-byte analysis of suspicious files — never executed |
+| 13 | Identity | Lookalike accounts and session-theft lures |
+| 14 | Voice Vishing | Call-transcript analysis for impersonation and pressure scripts (Arabic/English) |
+| 15 | Visual Brand | Screenshot OCR (Arabic/English), perceptual hash and colour comparison against brand references |
+| 16 | Malware Scan | Guarded ClamAV / YARA / sandbox indicators where the operator provides them |
+| 17 | OpenAI Analyst | Independent LLM opinion over the collected, redacted evidence |
+| 18 | Claude Analyst | Independent LLM opinion over the collected, redacted evidence |
+
+Around the fleet: an **Orchestrator** runs the agents and owns the final
+verdict, **Ingestion & Privacy** redacts secrets/PII before any LLM call,
+**Consensus & Risk** combines deterministic evidence (60%) with LLM
+opinions (40%), and the **Reporter** produces the explainable report with
+a recommended action: `allow`, `warn`, `quarantine` or `report`.
 
 The LLM is never the sole decision-maker, and suspicious content is always
 framed as untrusted data so prompt injection inside a phishing message
 cannot steer the analyst.
+
+## Official-number directory (332 entities)
+
+Claimed-organisation verification against **332 verified federal and
+seven-emirate entities / 403 official numbers**, sourced only from official
+channels. If a caller claims to be an organisation but the number does not
+match its official number, the verdict says so plainly and shows the real
+official number. A matching number still carries a caller-ID spoofing
+warning with a behaviour checklist (OTP/PIN requests, money to a "safe
+account", pressure, secrecy, install-app/share-screen) — because a
+displayed number can be spoofed. Entities whose numbers could not be
+verified from official sources are skipped, never guessed.
+
+**37 Gulf scam families** are built into the analyser — bank freeze, Salik
+and traffic fines, delivery fees, UAE Pass expiry, job scams, telecom
+points, prizes, investment doubling, task scams, utility disconnection
+and more — in Arabic and English.
 
 ## LLM modes
 
@@ -66,7 +109,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Or with Docker: `docker compose up --build`.
 
-## Platform security, integrations and feedback — platform security, integrations and feedback
+## Platform security, integrations and feedback
 
 - **API-key auth with roles**: set `PHISHGUARD_API_KEYS="key:admin,key2:analyst,key3:viewer"`
   to protect the API (viewer = read, analyst = analyse/feedback,
@@ -89,7 +132,7 @@ Or with Docker: `docker compose up --build`.
   Arabic RTL / English.
 - Honest scope: see `docs/feature-matrix.md` and `docs/limitations.md`.
 
-## Phone, QR, PWA and feed import — phone, QR, PWA and feed import
+## Phone, QR, PWA and feed import
 
 - **Phone checker** (web + CLI `--phone` + API `phone_number`): official
   UAE helplines score benign; premium-rate callback numbers, helpline
@@ -220,6 +263,18 @@ exporters. See `docs/feature-matrix.md` for honest per-item status.
 
 See [SECURITY.md](SECURITY.md). Never include live credentials, personal
 data, or real phishing payloads with victim data in issues or examples.
+
+## عين الصقر — ملخص بالعربية
+
+منصة دفاعية محلية أولاً ضد التصيّد، مبنية للإمارات وبالعربية والإنجليزية.
+ثمانية عشر وكيلاً متخصصاً يفحصون الروابط والرسائل والمكالمات ورموز QR
+ولقطات الشاشة، ويشرحون كل نقطة في درجة الخطر بالأدلة. دليل الأرقام
+الرسمية يضم **٣٣٢ جهة موثقة / ٤٠٣ أرقام رسمية** من الجهات الاتحادية
+والإمارات السبع: إذا ادّعى المتصل أنه جهة رسمية ورقمه لا يطابق الرقم
+الرسمي، يظهر الحكم صريحاً مع الرقم الحقيقي. وتغطي المنصة **٣٧ عائلة
+احتيال خليجية**، مع فحص OCR عربي/إنجليزي داخل المتصفح، وتطبيق ويب قابل
+للتثبيت، ولوحة SOC ثنائية اللغة. أداة دفاعية فقط: لا ترسل رسائل تصيّد،
+ولا تقدّم بيانات اعتماد، ولا تنفّذ مرفقات.
 
 ## License
 
